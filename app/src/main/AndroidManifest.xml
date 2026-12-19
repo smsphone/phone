@@ -27,6 +27,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- VoLTE без root (volte/): доступ к Shizuku и повторное включение после перезагрузки. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -57,7 +60,15 @@
         <package android:name="com.truecaller" />
         <package android:name="com.kaspersky.who_calls" />
         <package android:name="ru.yandex.searchplugin" />
+        <!-- Shizuku: установлен ли, и кнопка «Открыть Shizuku» (VoLTE). -->
+        <package android:name="moe.shizuku.privileged.api" />
     </queries>
+
+    <!-- VoLTE: брокер, который служба Shizuku запускает внутри процесса приложения с правами shell (volte/VolteBroker.kt).
+         Запустить instrumentation может только shell/root; аргументы без номера запроса из процесса приложения он игнорирует. -->
+    <instrumentation
+        android:name="app.phoneapps.calls.volte.VolteBroker"
+        android:targetPackage="${applicationId}" />
 
     <application
         tools:replace="android:allowBackup"
@@ -181,5 +192,21 @@
         <!-- Отключение старого «Компьютера» звонилки на сервере (до 0.12), с повтором: см. peer/LegacyPc.kt. -->
         <service android:name=".peer.LegacyPcJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
+
+        <!-- VoLTE без root через Shizuku (volte/). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <receiver android:name=".volte.VolteReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.telephony.action.CARRIER_CONFIG_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".volte.VolteJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

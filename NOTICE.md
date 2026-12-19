@@ -6,7 +6,13 @@
 
 - **TDLib 1.8.56** (Telegram Database Library, © Telegram FZ-LLC и др.): Boost Software License 1.0 (BSL-1.0). Подключается сборкой `com.github.tdlibx:td` с JitPack (https://github.com/tdlibx/td), в репозитории не хранится. Нужна модулю «Имена из Telegram».
 - **AndroidX, Jetpack Compose, Material Components for Android, Kotlin, kotlinx.coroutines**: Apache License 2.0. Подключаются через Gradle, в репозитории не хранятся.
+- **Shizuku API** (`dev.rikka.shizuku:api` и `provider` 13.1.5, © RikkaApps, https://github.com/RikkaApps/Shizuku-API): Apache License 2.0. Подключается через Gradle. Нужна функции «Звонки по LTE (VoLTE)».
+- **HiddenApiBypass** (`org.lsposed.hiddenapibypass:hiddenapibypass` 6.1, © LSPosed, https://github.com/LSPosed/AndroidHiddenApiBypass): Apache License 2.0. Подключается через Gradle. Нужна той же функции: системный `CarrierConfigManager.overrideConfig` обычному приложению скрыт.
 - **Gradle Wrapper** (`gradle/wrapper/gradle-wrapper.jar`): Apache License 2.0.
+
+## Заимствованный код
+
+- **Pixel IMS** (`dev.bluehouse.enablevolte`, версия 1.5.0, © kyujin-cho и участники проекта, https://github.com/kyujin-cho/pixel-volte-patch): GNU GPL версии 3, как и «Телефон». На его коде основана папка `app/src/main/java/app/phoneapps/calls/volte/`: служба Shizuku (`VolteUserService`, `IVolteService.aidl`; из `PrivilegedService` и `InstrumentationStarter`), брокер с правами shell через UiAutomation (`VolteBroker`; из `BrokerInstrumentation`), проверка регистрации IMS и перезапуск IMS (из `Moder` и `ImsRegistrationCheck`). Код переписан под этот проект. Мысль выставлять VoIMS opt-in (`setImsProvisioningInt`, ключ 68) — из обсуждения #522 того же проекта.
 - Только для тестов: JUnit 4 (Eclipse Public License 1.0), org.json (public domain).
 
 ## Данные (`app/src/main/assets`)

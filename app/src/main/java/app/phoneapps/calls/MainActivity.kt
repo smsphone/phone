@@ -125,7 +125,7 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: 
     // null — пользователь ещё не переключал вкладку: открыта та, что выбрана в Настройках («При запуске открывать»).
     var tabPicked by rememberSaveable { mutableStateOf<Tab?>(null) }
     val tab = tabPicked ?: runCatching { Tab.valueOf(s.startTab) }.getOrDefault(Tab.RECENT)
-    LaunchedEffect(openTab.value) { openTab.value?.takeIf { it != "SETTINGS_UPDATES" }?.let { t -> runCatching { Tab.valueOf(t) }.getOrNull()?.let { tabPicked = it }; openTab.value = null } }
+    LaunchedEffect(openTab.value) { openTab.value?.takeIf { !it.startsWith("SETTINGS_") }?.let { t -> runCatching { Tab.valueOf(t) }.getOrNull()?.let { tabPicked = it }; openTab.value = null } }
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Новый скрытый контакт: свой редактор, сохранение в хранилище звонилки.
     var newHidden by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +133,11 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: 
     androidx.activity.compose.BackHandler(settings) { settings = false }
     // Вышли из Настроек — подстраница не должна открыться сама при следующем входе.
     LaunchedEffect(settings) { if (!settings) app.phoneapps.calls.ui.home.settingsPage.value = null }
-    LaunchedEffect(openTab.value) { if (openTab.value == "SETTINGS_UPDATES") { settings = true; app.phoneapps.calls.ui.home.settingsPage.value = "updates"; openTab.value = null } }
+    // Подстраница Настроек из уведомления: «Обновления» или «Звонки по LTE».
+    LaunchedEffect(openTab.value) {
+        val page = when (openTab.value) { "SETTINGS_UPDATES" -> "updates"; "SETTINGS_VOLTE" -> "volte"; else -> null }
+        if (page != null) { settings = true; app.phoneapps.calls.ui.home.settingsPage.value = page; openTab.value = null }
+    }
     // Контакты: поиск и фильтр «Скрытые» — значками в шапке, чтобы при крупном шрифте не занимать полэкрана.
     var cSearch by rememberSaveable { mutableStateOf(false) }
     var cQuery by rememberSaveable { mutableStateOf("") }

@@ -73,6 +73,8 @@ class CallsApp : Application() {
         app.phoneapps.calls.tg.TgLookup.init(this)
         // Обновления «Телефона» из своего репозитория.
         app.phoneapps.calls.update.Updater.init(this)
+        // VoLTE через Shizuku: заново после перезагрузки, как только Shizuku доступен (в демо-сборке выключено).
+        app.phoneapps.calls.volte.Volte.init(this)
         app.phoneapps.calls.data.TelegramNames.cachedOrRequest = { d, ask ->
             app.phoneapps.calls.tg.TgLookup.cached(d)?.let { app.phoneapps.calls.data.TgName(it.status.toString(), it.name, it.username, it.checkedAt) }
                 ?: run { if (ask) app.phoneapps.calls.tg.TgLookup.request(d); null }

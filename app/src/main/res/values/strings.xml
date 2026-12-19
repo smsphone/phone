@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Телефон</string>
+    <string name="tg_names_permission">Узнавать у звонилки имя из Telegram для номера</string>
+</resources>

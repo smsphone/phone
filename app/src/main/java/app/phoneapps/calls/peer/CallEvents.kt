@@ -1,0 +1,63 @@
+package app.phoneapps.calls.peer
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import app.phoneapps.calls.BuildConfig
+import app.phoneapps.calls.Graph
+import app.phoneapps.calls.smart.CallerInfo
+import kotlinx.coroutines.launch
+
+/**
+ * Входящие и пропущенные для компьютера. Сеть и связь с сервером pc-bridge — у «Сообщений»: звонилка только
+ * передаёт им событие через их провайдер (content://app.phoneapps.sms.pcevents/call). Не подключено,
+ * «Сообщений» нет или подпись чужая — событие молча пропадает.
+ */
+object CallEvents {
+    private const val AUTHORITY = "app.phoneapps.sms.pcevents"
+    private val CALL_URI: Uri = Uri.parse("content://$AUTHORITY/call")
+    private val STATE_URI: Uri = Uri.parse("content://$AUTHORITY/state")
+    private val LOGO = Regex("^(logos|orglogos)/[a-z0-9_.-]+\\.png$")
+
+    /** Звонит сейчас (сведения о номере уже собраны службой разговора). */
+    fun ringing(ctx: Context, number: String, info: CallerInfo, silentReason: String?) {
+        val app = ctx.applicationContext
+        Graph.scope.launch {
+            if (!wanted(app, "call")) return@launch
+            send(app, values("call", number, System.currentTimeMillis(), info,
+                silentReason?.let { "без звука: $it" } ?: info.bank?.let { "известный номер банка" }))
+        }
+    }
+
+    /** Пропущенный (запись журнала звонков уже отобрана: только новее отправленных). */
+    fun missed(ctx: Context, number: String, at: Long, note: String?) {
+        val app = ctx.applicationContext
+        Graph.scope.launch {
+            if (!wanted(app, "missed")) return@launch
+            val info = runCatching { Graph.identify.info(number, askTg = false) }.getOrNull()
+            send(app, values("missed", number, at, info, note))
+        }
+    }
+
+    private fun values(kind: String, number: String, at: Long, i: CallerInfo?, note: String?) = ContentValues().apply {
+        put("kind", kind); put("from", number); put("at", at); put("note", note)
+        put("name", i?.let { it.contactName ?: it.title.takeIf { t -> t != number } })
+        put("tag", when { i?.contactName != null -> "personal"; i?.bank != null -> "bank"; else -> null })
+        put("logo", i?.bank?.takeIf { i.contactName == null }?.logo?.takeIf { LOGO.matches(it) })
+    }
+
+    /** Подключён ли компьютер в «Сообщениях» и включён ли этот вид событий (чтобы зря не опознавать номер). */
+    private fun wanted(ctx: Context, kind: String): Boolean {
+        if (BuildConfig.DEMO || !Peer.trustedProvider(ctx, AUTHORITY, Peer.SMS_PKG)) return false
+        return runCatching {
+            ctx.contentResolver.query(STATE_URI, null, null, null, null)?.use { c ->
+                c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow("linked")) == 1 && c.getInt(c.getColumnIndexOrThrow(kind)) == 1
+            }
+        }.getOrNull() == true
+    }
+
+    private fun send(ctx: Context, v: ContentValues) {
+        if (!Peer.trustedProvider(ctx, AUTHORITY, Peer.SMS_PKG)) return
+        runCatching { ctx.contentResolver.insert(CALL_URI, v) }
+    }
+}

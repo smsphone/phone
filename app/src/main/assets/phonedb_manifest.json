@@ -1,0 +1,3110 @@
+{
+ "schema_version": 1,
+ "built": "2026-12-18T19:46:10Z",
+ "converter": {
+  "name": "phonedb_scripts/build_phonedb.py",
+  "version": "1.0.0",
+  "normalization": {
+   "country": "RU",
+   "keep": "+7 и 11 цифр, национальный номер начинается с 3, 4, 8 или 9 (Казахстан +7 6xx/7xx отброшен)",
+   "forms": [
+    "+7XXXXXXXXXX",
+    "8XXXXXXXXXX",
+    "7XXXXXXXXXX",
+    "XXXXXXXXXX"
+   ],
+   "plus_other_country": "отброшен",
+   "extension_markers_removed": [
+    "доб.",
+    "ext",
+    "вн.",
+    "#",
+    "x"
+   ],
+   "key": "10 цифр без кода страны"
+  },
+  "layer_format": "PDB1 schema 1: заголовок 64 байта (CRC32 заголовка, id слоя), индекс блоков по 64 номера (int64 первый номер + uint32 смещение), дельта-varint номеров, палитра оценок 5 байт (REP), таблица строк со смещениями uint32 (NAME/FLAG); little-endian",
+  "extra": {
+   "name": "phonedb_scripts/build_phonedb_extra.py",
+   "version": "1.1.0",
+   "layers": [
+    "N08",
+    "N09",
+    "N10",
+    "N11",
+    "N12"
+   ],
+   "extractors": [
+    "extract_cbr_registries.py",
+    "extract_fssp.py",
+    "extract_fns.py",
+    "extract_mos.py",
+    "extract_hotlines.py"
+   ],
+   "names": "организационно-правовые формы сокращены (ООО, АО, ГБУ, ГБУЗ…); номер с более чем 4 разными названиями хранит 3 самых частых и счётчик остальных"
+  }
+ },
+ "kinds": {
+  "REPUTATION": "оценки и категория",
+  "NAME": "справочные названия (не означают «безопасно»)",
+  "FLAG": "признаки (одноразовый номер)",
+  "MASK": "префиксные правила"
+ },
+ "category_codes": {
+  "0": "нет категории",
+  "1": "телемаркетинг",
+  "2": "коллекторы",
+  "3": "молчащий звонок",
+  "4": "назойливые звонки",
+  "5": "нежелательный звонок",
+  "6": "колл-центр",
+  "7": "факс",
+  "8": "некоммерческая организация",
+  "9": "политика",
+  "10": "мошенники",
+  "11": "розыгрыш",
+  "12": "SMS",
+  "13": "опросы",
+  "14": "другое",
+  "15": "финансовые услуги",
+  "16": "компания",
+  "17": "сервис",
+  "18": "роботы (автообзвон)",
+  "100": "безопасный: частное лицо",
+  "101": "безопасный: компания",
+  "102": "безопасный: некоммерческая организация"
+ },
+ "sources": [
+  {
+   "id": "F01",
+   "title": "YACB: архив sia.zip (семейство Should I Answer)",
+   "kind": "REPUTATION",
+   "upstream": "YACB",
+   "independence_group": "YACB / Should I Answer",
+   "role": "основной источник репутации",
+   "urls": [
+    "https://yacb.lom.name/srvapp/get-database/sia.zip"
+   ],
+   "files": [
+    {
+     "url": "https://yacb.lom.name/srvapp/get-database/sia.zip",
+     "sha256": "e6b9576cb9f8f9752e857eab39c78db7c4547832bd7627ee383671b045fa4857",
+     "bytes": 50692964,
+     "last_modified": "Sun, 13 Dec 2026 08:43:20 GMT"
+    }
+   ],
+   "snapshot_date": "2026-12-13",
+   "downloaded_at": "2026-12-18",
+   "version": "data_slice dbVersion 4132; featured 2795",
+   "record_date_meaning": null,
+   "license": "Не подтверждена. LibPhoneNumberInfo (чтение формата) — AGPL v3; данные — сторонняя проприетарная база.",
+   "caveat": "Открытая лицензия на сами данные не подтверждена; условия Should I Answer не дают однозначного разрешения на переиздание извлечённой базы. Свежий ZIP не доказывает свежесть каждого рейтинга. Формат даёт номер, оценки (+, −, нейтральные), дополнительное поле и категорию; названий и дат записей нет.",
+   "notes": "SHA-256 этого скачивания отличается от прежнего проверенного в каталоге (226eee131998…): это другой, более новый снимок (каталог: версия 4097, 12 170 057 записей; здесь версия 4132, 12 170 166).",
+   "reader": "собственный разбор MTZF (data_slice_*.dat: заголовок, версия, N записей по 8 байт номера + 5 байт, CP, удаления, MTZEND) по LibPhoneNumberInfo",
+   "status": "ok",
+   "layer_file": "phonedb/F01.bin",
+   "layer_bytes": 4189218,
+   "layer_sha256": "1ce93f96c02668583af5cc377eaeeb3f3b147f6c8e436634291492f2c67a5ed2",
+   "counts": {
+    "zip_entries_data_slices": 26047,
+    "records_all_countries": 12170166,
+    "ru_records": 1518719,
+    "ru_records_without_ratings_dropped": 875,
+    "ru_duplicate_numbers": 3,
+    "numbers_in_layer": 1517841,
+    "palette_entries": 18305,
+    "by_category_code": {
+     "0": 1,
+     "1": 153950,
+     "2": 195648,
+     "3": 172658,
+     "4": 67690,
+     "5": 153459,
+     "6": 61038,
+     "7": 316,
+     "8": 12305,
+     "9": 1644,
+     "10": 163581,
+     "11": 4777,
+     "12": 4172,
+     "13": 21624,
+     "14": 6126,
+     "15": 339101,
+     "16": 98802,
+     "17": 15521,
+     "18": 45428
+    }
+   },
+   "db_version": [
+    "4132"
+   ],
+   "evidence_url_template": null
+  },
+  {
+   "id": "F02",
+   "title": "searayeah spam-db: CSV-зеркало YACB",
+   "kind": "REPUTATION",
+   "upstream": "YACB",
+   "independence_group": "YACB / Should I Answer",
+   "role": "сверка с F01 и заполнение пропусков; не независимый голос",
+   "urls": [
+    "https://github.com/searayeah/spam-db/releases/tag/2026-12-08"
+   ],
+   "files": [
+    {
+     "url": "https://github.com/searayeah/spam-db/releases/download/2026-12-08/fork.csv",
+     "sha256": "c3be9f009c16b06c8ca0427d9f168ec91cf85eb9183419f7c30868b1606f9fdd",
+     "bytes": 276808803
+    }
+   ],
+   "snapshot_date": "2026-12-08",
+   "downloaded_at": "2026-12-18",
+   "version": "релиз 2026-12-08; конвертер searayeah/spam-db main ae2079d7dae0cd99ee19b3d850d232ea4ae81446",
+   "record_date_meaning": null,
+   "license": "MIT у кода репозитория; лицензия исходной базы не подтверждена.",
+   "caveat": "Упаковка формата YACB, не новый независимый источник: с F01 не суммируется. Workflow удаляет прежние релизы, ссылка недолговечна. Одноколоночный filtered CSV не используется как чёрный список. Слой содержит только записи, которых нет в F01.",
+   "status": "ok",
+   "layer_file": "phonedb/F02.bin",
+   "layer_bytes": 68,
+   "layer_sha256": "88a9c8894935bed50c0ec45164c6b3085cf335d3fe41421c64b6eabb1043b39a",
+   "counts": {
+    "header": 0,
+    "rows": 12170136,
+    "ru_rows": 1518689,
+    "ru_zero": 875,
+    "ru_dup": 3,
+    "same_as_f01": 1517811,
+    "ru_unique_rated": 1517811,
+    "f01_not_in_f02": 30,
+    "numbers_in_layer": 0
+   },
+   "evidence_url_template": null
+  },
+  {
+   "id": "F04",
+   "title": "CallFilter: публичные маски сообщества",
+   "kind": "MASK",
+   "upstream": "CallFilter",
+   "independence_group": "CallFilter",
+   "role": "префиксные правила с разрешающими исключениями",
+   "urls": [
+    "https://ru.callfilter.app/threads/234/",
+    "https://ru.callfilter.app/threads/663/",
+    "https://ru.callfilter.app/threads/12468/",
+    "https://ru.callfilter.app/threads/14059/",
+    "https://ru.callfilter.app/threads/293/",
+    "https://ru.callfilter.app/threads/434/"
+   ],
+   "files": [],
+   "snapshot_date": null,
+   "downloaded_at": null,
+   "version": null,
+   "status": "unavailable",
+   "status_reason": "Маски не включены: 18.12.2026 ru.callfilter.app недоступен из среды сборки (обрыв TLS, callfilter.app отвечает 403). Формат файла и чтение готовы (phonedb/F04.tsv).",
+   "layer_file": null,
+   "license": "Открытая лицензия на переиздание не найдена.",
+   "caveat": "Число правил не равно числу проверенных спамеров; широкая маска может охватить нормальные номера. Разрешающее исключение отменяет маски только своего списка.",
+   "counts": {},
+   "evidence_url_template": null
+  },
+  {
+   "id": "F05",
+   "title": "iP1SMS: одноразовые номера",
+   "kind": "FLAG",
+   "upstream": "iP1SMS",
+   "independence_group": "iP1SMS",
+   "role": "признак «одноразовый номер»",
+   "urls": [
+    "https://github.com/iP1SMS/disposable-phone-numbers"
+   ],
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/iP1SMS/disposable-phone-numbers/master/number-list.json",
+     "sha256": "7d61f7497e17dd657f89534af7018467f70529176a0071bb5a5920c7184c8ed4",
+     "bytes": 4174252,
+     "commit": "9ef5048b8a8884dae033229ba7f975d1c5c08277"
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "commit 9ef5048 (2026-12-18T06:05:49Z)",
+   "record_date_meaning": "дата, указанная для номера в number-list.json",
+   "license": "MIT (package.json репозитория).",
+   "caveat": "Наличие в файле не означает спам и не является самостоятельным основанием скрыть звонок.",
+   "status": "ok",
+   "layer_file": "phonedb/F05.bin",
+   "layer_bytes": 32814,
+   "layer_sha256": "df33ce08b3831377e78a2dda0fcdaf9a474fa67d28b446940340988dab54a8f2",
+   "counts": {
+    "numbers_global": 131854,
+    "numbers_plus7_11_digits": 4385,
+    "numbers_in_layer": 3931
+   },
+   "evidence_url_template": null
+  },
+  {
+   "id": "N01",
+   "title": "OpenStreetMap: телефоны организаций",
+   "kind": "NAME",
+   "upstream": "OSM",
+   "independence_group": "OpenStreetMap",
+   "role": "справочные названия",
+   "urls": [
+    "https://download.geofabrik.de/russia.html"
+   ],
+   "files": [
+    {
+     "url": "https://download.geofabrik.de/russia/kaliningrad-latest.osm.pbf",
+     "sha256": "a7bc553b77edcd70eea6fb438caa74895d9300c1560ad0f87f37285f3fbebf65",
+     "bytes": 29571655,
+     "last_modified": "Thu, 17 Dec 2026 23:40:09 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/crimean-fed-district-latest.osm.pbf",
+     "sha256": "c84ec1155d371f202a7f3e1d87e0b2701428aa7be41f6546368ed79faa71c456",
+     "bytes": 40923414,
+     "last_modified": "Thu, 17 Dec 2026 23:38:31 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/north-caucasus-fed-district-latest.osm.pbf",
+     "sha256": "16260d06b38f71df1495ca0bcb2ed660157d9e36a5334812c5b4ef57dc614810",
+     "bytes": 130100372,
+     "last_modified": "Thu, 17 Dec 2026 23:40:00 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/far-eastern-fed-district-latest.osm.pbf",
+     "sha256": "4226c43718c58bdbe890a46f1b0022a37299379007aad95f035d2ad98e55915b",
+     "bytes": 408716296,
+     "last_modified": "Thu, 17 Dec 2026 23:37:13 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/ural-fed-district-latest.osm.pbf",
+     "sha256": "8f6d713adf03bacdcab3c1c1027ca698ced17311a49645bd1d26d9edea82abd4",
+     "bytes": 398342407,
+     "last_modified": "Thu, 17 Dec 2026 23:37:46 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/south-fed-district-latest.osm.pbf",
+     "sha256": "87b2f5f144a237b40bfc17b237704ea1da092db70975ad7c60bd0ba2a5c6af4a",
+     "bytes": 318872221,
+     "last_modified": "Thu, 17 Dec 2026 23:39:46 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/siberian-fed-district-latest.osm.pbf",
+     "sha256": "96ed1fe74f650ec6a6aed278087ed39a4ebfef756b9b5ad23a24ecd15f0a1a24",
+     "bytes": 592733468,
+     "last_modified": "Thu, 17 Dec 2026 23:41:48 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/northwestern-fed-district-latest.osm.pbf",
+     "sha256": "070c6a708ead2aefeb667f247416893f04ff31ed7dad0f0275195163f670864f",
+     "bytes": 662706869,
+     "last_modified": "Thu, 17 Dec 2026 23:38:23 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf",
+     "sha256": "331a76b9061302928736462808e4c2f812444a1d06dfa42f03aac1b0d5ed1479",
+     "bytes": 781967803,
+     "last_modified": "Thu, 17 Dec 2026 23:39:25 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    },
+    {
+     "url": "https://download.geofabrik.de/russia/central-fed-district-latest.osm.pbf",
+     "sha256": "776d04f0e207ca6b34a37811508ce0469c5bbb62af67310d4c00619dc22bab79",
+     "bytes": 892909133,
+     "last_modified": "Thu, 17 Dec 2026 23:41:11 GMT",
+     "osm_data_timestamp": "2026-12-17T21:20:51Z"
+    }
+   ],
+   "snapshot_date": "2026-12-17",
+   "downloaded_at": "2026-12-18",
+   "version": "выгрузки Geofabrik по федеральным округам и Калининграду",
+   "evidence_url_template": "https://www.openstreetmap.org/{}",
+   "record_date_meaning": "дата последней правки объекта OSM",
+   "license": "ODbL 1.0. © участники OpenStreetMap, ODbL. https://www.openstreetmap.org/copyright",
+   "caveat": "Телефон опубликован у организации в OSM; это не подтверждает, что звонит именно она.",
+   "tags": {
+    "phone_tags": [
+     "phone",
+     "contact:phone",
+     "contact:mobile"
+    ],
+    "excluded": [
+     "fax"
+    ],
+    "name_tags": [
+     "name",
+     "name:ru",
+     "brand",
+     "operator"
+    ],
+    "split_on": [
+     ";",
+     ","
+    ]
+   },
+   "status": "ok",
+   "layer_file": "phonedb/N01.bin",
+   "layer_bytes": 13078067,
+   "layer_sha256": "d62ef473d271fd08f88d20aba44ad78a899b5f19573527b7ace6879b96780231",
+   "counts": {
+    "numbers": 231192,
+    "number_name_pairs": 242933,
+    "raw_records": 491560,
+    "strings": 346979,
+    "objects_with_phone_tags": 429309,
+    "objects_with_name": 424286,
+    "unparsed_or_foreign_fragments": 9046
+   }
+  },
+  {
+   "id": "N04",
+   "title": "AllThePlaces: точки сетей и брендов",
+   "kind": "NAME",
+   "upstream": "ATP",
+   "independence_group": "AllThePlaces (частично входит в Overture Places)",
+   "role": "справочные названия",
+   "urls": [
+    "https://data.alltheplaces.xyz/runs/latest.json",
+    "https://alltheplaces-data.openaddresses.io/runs/2026-12-05-13-32-33/output/"
+   ],
+   "files": [
+    {
+     "spider": "agent_provocateur",
+     "sha256": "183cbc8889bed01f2b1c990e5e11b69c7fa927efd0d4d0da0547ff4e759ac7d7",
+     "bytes": 25570,
+     "features": 32,
+     "ru_pairs": 5
+    },
+    {
+     "spider": "american_eagle_outfitters",
+     "sha256": "74cd00c370824041c3d8a87f21e1baa852133f7e8ec8ec16f206723444f8be74",
+     "bytes": 1411045,
+     "features": 1380,
+     "ru_pairs": 3
+    },
+    {
+     "spider": "ashley_furniture",
+     "sha256": "d8e3dc61d94e3c8c92e3b59857d01e16e6e6072eefeca392f3a31aa5cc0581c7",
+     "bytes": 924782,
+     "features": 927,
+     "ru_pairs": 2
+    },
+    {
+     "spider": "aveda",
+     "sha256": "5af06093392107132039de28b1a48381481b87ef3499937647c0d960a1466f1e",
+     "bytes": 147108,
+     "features": 250,
+     "ru_pairs": 1
+    },
+    {
+     "spider": "avoska_ru",
+     "sha256": "bc9599747e5020337c5fe321a23bd8fa959166653012b3e916d7da12aa5548fa",
+     "bytes": 34068,
+     "features": 60,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "bmw_group",
+     "sha256": "c868f4a33fce0667629890c34400368967d63f5f3c6306b7a3870c88ab16dfed",
+     "bytes": 11505397,
+     "features": 14328,
+     "ru_pairs": 144
+    },
+    {
+     "spider": "burger_king_ru",
+     "sha256": "e1bd167e3cd5d2580180b63ab3ab4b36f60882e846e1bc36d9af987220fe1328",
+     "bytes": 1106451,
+     "features": 937,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "calliope",
+     "sha256": "ab47ae56a6252c339bb04d5872f6f392820275710d939895a23275429dd5849d",
+     "bytes": 161606,
+     "features": 265,
+     "ru_pairs": 11
+    },
+    {
+     "spider": "calzedonia",
+     "sha256": "78d5c5ee850864007bb02a4ca554d66884bb7936976f81946715e162c446af7c",
+     "bytes": 1683173,
+     "features": 1963,
+     "ru_pairs": 197
+    },
+    {
+     "spider": "chizhik_ru",
+     "sha256": "a9da119b781b001e3b65d5601947bb287c60fbfb6a4ddb14f35e0efef7da58f6",
+     "bytes": 1937745,
+     "features": 1813,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "cinnabon_ru",
+     "sha256": "ef2ad9a11455cdaf8a252d33a907363bea382775bd922dfc4045b834504df382",
+     "bytes": 123084,
+     "features": 190,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "coffee_like",
+     "sha256": "232d9afeaf723f15058762603e8f2e3414b39f84e6ba67247e4523a8084dbc69",
+     "bytes": 528840,
+     "features": 761,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "coin",
+     "sha256": "e5d648a40c603e255e4720ae733583746dc2a26c6090d971acee3b0c0b033c19",
+     "bytes": 97511,
+     "features": 141,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "colizeum",
+     "sha256": "40548ee491832b845f9c6966e882e528e83971bd638305c7f2618f30a0b91f30",
+     "bytes": 513531,
+     "features": 638,
+     "ru_pairs": 542
+    },
+    {
+     "spider": "cross_fit",
+     "sha256": "4984c9cc5dd685b0dc94217da0d65d0f874d565bfe073c78151fa582f8326292",
+     "bytes": 6672590,
+     "features": 8942,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "dispensa_emilia",
+     "sha256": "32428dd31d182b663dd2a9351161948cbfc7b683648d86a721b7aff8c604d88c",
+     "bytes": 42872,
+     "features": 61,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "dodo_pizza",
+     "sha256": "3fc9e035b6eb90c1c25db89308cb4bcfb6384951389ab95214ce3bab6d65cf3b",
+     "bytes": 1859685,
+     "features": 1545,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "familia_ru",
+     "sha256": "c81e11c4e1fc573937747e3524699cd3dea36f38df5adf11a3fc15bd6a9b1606",
+     "bytes": 488256,
+     "features": 513,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "fasol_ru",
+     "sha256": "444d000200ed06194fa0689a155ad6cce74b297d1188dda7326f15d1313c44d1",
+     "bytes": 1156985,
+     "features": 1063,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "fedex",
+     "sha256": "1b6e85666df9d66ae41789ea347bb5c000fc69ab215fdd8e4f3039625ced80b7",
+     "bytes": 51323362,
+     "features": 82493,
+     "ru_pairs": 11
+    },
+    {
+     "spider": "fix_price",
+     "sha256": "8b2176db49bc286ec63d8c8639b0c6dc262995684f24d3bf603930dd27bbb7da",
+     "bytes": 7885056,
+     "features": 8040,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "ford",
+     "sha256": "2950d3039d8cd695a894459a015cac77bb5412bcbea9b325e61e48c495cb14cd",
+     "bytes": 11818028,
+     "features": 18389,
+     "ru_pairs": 298
+    },
+    {
+     "spider": "geox",
+     "sha256": "335f81455e279ae6802cd76ad86f7b36b76fed79be897483eb8f378d7853354d",
+     "bytes": 321643,
+     "features": 455,
+     "ru_pairs": 62
+    },
+    {
+     "spider": "guess",
+     "sha256": "499466ee2f438c3850cf3eeede8bb13c1bbf56289766cc5be8ece62449cbaf19",
+     "bytes": 954332,
+     "features": 1444,
+     "ru_pairs": 56
+    },
+    {
+     "spider": "hugo_boss",
+     "sha256": "51f8199b83523586f2e9d2580759da5fe6f55409727f4344480e6c527f68b0fe",
+     "bytes": 1743556,
+     "features": 1955,
+     "ru_pairs": 27
+    },
+    {
+     "spider": "hunkemoller",
+     "sha256": "d04c8f8bca7c92bb007628ea70e73a811213e35469ab4ab51cbfeeaa25b7eb11",
+     "bytes": 650982,
+     "features": 885,
+     "ru_pairs": 11
+    },
+    {
+     "spider": "jean_louis_david",
+     "sha256": "8d65318fba225e5e76cefcc868a309beba6cf59f61e070d24a8d785ddd6c8709",
+     "bytes": 557130,
+     "features": 697,
+     "ru_pairs": 8
+    },
+    {
+     "spider": "khlebnik_ru",
+     "sha256": "c0d04789019f29262ba58594aef189652b6afe49da47403d83918c569c1095eb",
+     "bytes": 342234,
+     "features": 353,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "kiko_milano",
+     "sha256": "4abfd052f92c61786c38c80fbbe1a7d00d88d935dc1ac731bdfc24cd34086bac",
+     "bytes": 1020427,
+     "features": 1243,
+     "ru_pairs": 13
+    },
+    {
+     "spider": "kroshka_kartoshka_ru",
+     "sha256": "4c707e2897b861e3517a8d40a8ce5a7edf36978ce628b86b69d31f6a99b07944",
+     "bytes": 271798,
+     "features": 237,
+     "ru_pairs": 230
+    },
+    {
+     "spider": "lenta_ru",
+     "sha256": "2bd06e3ec7a8958e2bcb22b033c60ed2488cbb71f719751ce5cac1d336ab53a5",
+     "bytes": 868660,
+     "features": 1099,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "leonidas",
+     "sha256": "e62a226fbfe6eab04dd6af126ebd615795cbf00e5cc4459f33c5e264f5f7f755",
+     "bytes": 1282167,
+     "features": 1232,
+     "ru_pairs": 1
+    },
+    {
+     "spider": "little_free_library",
+     "sha256": "db10533d6394a707a82663ac31583f9ea62b58f9194bb4f414c2fcd22e48d42f",
+     "bytes": 62593558,
+     "features": 93728,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "lukoil",
+     "sha256": "d31594c764b1f0445b95f9f2385057e360c2d019ac43a899bb88c87c41ad1e17",
+     "bytes": 5410700,
+     "features": 4318,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "max_and_company",
+     "sha256": "86ef1abd55bbe46d2b1fe1aeec3184489222c1e4a99636a17dea237bc9ef1807",
+     "bytes": 223332,
+     "features": 307,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "max_mara_fashion_group",
+     "sha256": "5577a05a7373111bfa0af6566cd6831e33e1816a0d61ddce67a4a2de726e35b4",
+     "bytes": 1562434,
+     "features": 1795,
+     "ru_pairs": 122
+    },
+    {
+     "spider": "mazda_ru",
+     "sha256": "5f514c324d6cc274414411464b5d5aedbd912bedda023ba14c5f92fd99adcb4e",
+     "bytes": 47753,
+     "features": 63,
+     "ru_pairs": 60
+    },
+    {
+     "spider": "megafon_ru",
+     "sha256": "b7b3f53aa39d4fbe9b5ccb99e146104ba5a34851b28fe49199889c9358f41786",
+     "bytes": 4237160,
+     "features": 3774,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "montblanc",
+     "sha256": "3788004a02269aca19457fd5a6cc4b92e2d92549af05c4cd3aeb541a9eaa7db9",
+     "bytes": 232464,
+     "features": 512,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "mts_ru",
+     "sha256": "9e51c7e935e83b78986fd8022ba4b24247434d194970f750a2889bf9dcc21278",
+     "bytes": 2861072,
+     "features": 4042,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "natuzzi",
+     "sha256": "5de95782782dcdc5c79b72327d186c9530e9cc61d30c67c1ecbd4bb5bc57c121",
+     "bytes": 96394,
+     "features": 150,
+     "ru_pairs": 9
+    },
+    {
+     "spider": "nespresso",
+     "sha256": "06e1a122cbb08f720852343335d4e8a78b0851ef5ce59a942a54fdf0bec390de",
+     "bytes": 200398,
+     "features": 308,
+     "ru_pairs": 9
+    },
+    {
+     "spider": "newyorker",
+     "sha256": "f7f87da79d2023be675e33f26399af268d6d326607e4b35511d85c5db1e87b9a",
+     "bytes": 889424,
+     "features": 1391,
+     "ru_pairs": 95
+    },
+    {
+     "spider": "ovs",
+     "sha256": "2b465db7dc4fe7bc60a6b05545af7558979d97768f5bc0a7ece9c7bb27446ddf",
+     "bytes": 1036740,
+     "features": 1506,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "patrizia_pepe",
+     "sha256": "0bf816cbe7b5dfa066b0736ebfb0971726e31600b8e4de5311d1e1258100e207",
+     "bytes": 47220,
+     "features": 48,
+     "ru_pairs": 5
+    },
+    {
+     "spider": "petit_bateau",
+     "sha256": "a508635384099a83e502036d244b4e8b072c113a727b096a3a22a776749c829a",
+     "bytes": 192181,
+     "features": 250,
+     "ru_pairs": 1
+    },
+    {
+     "spider": "porsche",
+     "sha256": "0c01151f0aaaabcf6b8af6422eb70ec5d6418d7d84bdcc5f88d711125026e806",
+     "bytes": 1430530,
+     "features": 1836,
+     "ru_pairs": 1
+    },
+    {
+     "spider": "radisson_hotels",
+     "sha256": "7d3d8cea1c45e24072e0b53ba99e87a575a10565dd0a75dc403e94f24e72ab8b",
+     "bytes": 725418,
+     "features": 874,
+     "ru_pairs": 38
+    },
+    {
+     "spider": "renault",
+     "sha256": "08b2896fe10cdb8ff7d6735d5501bfaa0d002f2efbaf46c480d1d2a61fe64f0e",
+     "bytes": 22307752,
+     "features": 38589,
+     "ru_pairs": 337
+    },
+    {
+     "spider": "roche_bobois",
+     "sha256": "8a12709befdb6d9e77a5d42610a5017a9a7d0ffe0dc0b299b78a00dce149399d",
+     "bytes": 239900,
+     "features": 265,
+     "ru_pairs": 6
+    },
+    {
+     "spider": "rosneft_ru",
+     "sha256": "e94384647f522209ffe46a97d47ff7788ae53c6108998707ab9d9bfdd2adebb4",
+     "bytes": 3064131,
+     "features": 2808,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "rosselkhozbank_ru",
+     "sha256": "ae3b024f04ee0a30617188a67c02405b85836bce8d8654affa2d0a46894daa56",
+     "bytes": 2505284,
+     "features": 1355,
+     "ru_pairs": 161
+    },
+    {
+     "spider": "rostics_ru",
+     "sha256": "dfb74259fbf128f7a9f64146b708e6c6147afc84f2d4a6785dfe1d32fd7f6063",
+     "bytes": 1379513,
+     "features": 1363,
+     "ru_pairs": 1362
+    },
+    {
+     "spider": "rsg_group",
+     "sha256": "4d1d1a9781c4077d14151f23edac26777d0699cf09ca64320fa3ff7554cdef18",
+     "bytes": 222688,
+     "features": 310,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "sinsay",
+     "sha256": "e0630abf7f2299af6bd0f21d8276ffaddc3cb28dee178d9524f270598085392f",
+     "bytes": 1812060,
+     "features": 2833,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "sisley",
+     "sha256": "ebff295f1e19c3b1fd2901a62ef2cb943ffa2ba4bcc9f674bae473bc3990ea32",
+     "bytes": 233910,
+     "features": 355,
+     "ru_pairs": 16
+    },
+    {
+     "spider": "smeshnie_ceny_ru",
+     "sha256": "114de16f721fffb00d347acf2d2172a1ef64201421da00208b24a7646697c428",
+     "bytes": 55186,
+     "features": 79,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "speed_queen",
+     "sha256": "17a2251ea772791154e3a3027901b6441b7a6a3c9c2f4369dd982c00ce398cf5",
+     "bytes": 987226,
+     "features": 1502,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "svetofor_ru",
+     "sha256": "6f1747dbc19c14bf881c5642940456d11515cf598cfa3026121a70ad2fc1dab5",
+     "bytes": 652188,
+     "features": 663,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "taifnk_ru",
+     "sha256": "bc8d52b85e15ce2f9558f1c6d0948ce6aed096574da78fd54042a15c3e7884cd",
+     "bytes": 175922,
+     "features": 233,
+     "ru_pairs": 6
+    },
+    {
+     "spider": "tatneft_ru",
+     "sha256": "8e84f728608b8b87d830c9909e65b14965f27905545ff280053749e288edf299",
+     "bytes": 1135327,
+     "features": 888,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "teboil_ru",
+     "sha256": "7e2de7419ca42f87ad720d02deb1c29e1f2753f9fa77390214e6238b3ac11dd2",
+     "bytes": 363562,
+     "features": 502,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "teremok_ru",
+     "sha256": "dbea4005c9fb4ad31e64a07013f55d984e58212ef8b8a435eea3178f85de3f13",
+     "bytes": 356355,
+     "features": 358,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "terranova",
+     "sha256": "1d2cc02e8658a66abe76fdcb26e9873435079073d3bbbdc8c0f2547a5361eefd",
+     "bytes": 561577,
+     "features": 590,
+     "ru_pairs": 52
+    },
+    {
+     "spider": "the_north_face_eu",
+     "sha256": "e3d1359e638db6f650ef5383bde60ed96bf4357402f909a6ca5e70d5f806af79",
+     "bytes": 175997,
+     "features": 293,
+     "ru_pairs": 1
+    },
+    {
+     "spider": "tiffany",
+     "sha256": "a646d140e72460596575dec10f5b94ec2d69417e4b2271d46c08bd8a4ba3c262",
+     "bytes": 468036,
+     "features": 372,
+     "ru_pairs": 2
+    },
+    {
+     "spider": "timberland",
+     "sha256": "d06dd1419983ca2e284148f72778f5af18d03e73595f8a65b022495a47db6aa8",
+     "bytes": 475541,
+     "features": 798,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "toyota_eu",
+     "sha256": "7122d834ccb968a23f3d6fc127f66c459d4d0713fc8eecc5cdfde613f9600dc2",
+     "bytes": 5289950,
+     "features": 6766,
+     "ru_pairs": 271
+    },
+    {
+     "spider": "tvoe_ru",
+     "sha256": "d1603920a3790e20e4c5021b5750b418d9c9ecce26dcbed3b5c3b2710f7b93a7",
+     "bytes": 181812,
+     "features": 192,
+     "ru_pairs": 173
+    },
+    {
+     "spider": "ulybka_radugi_ru",
+     "sha256": "bf286dccf9dce28343768681180475ef19c227a0bf5b64580d2be87dfbd18210",
+     "bytes": 3225187,
+     "features": 2152,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "united_colors_of_benetton",
+     "sha256": "f52e7e2c19c41b81f4a2910478786af10afa2c8384f3aaa9f6df61b3ae20676a",
+     "bytes": 1607606,
+     "features": 2134,
+     "ru_pairs": 54
+    },
+    {
+     "spider": "upim",
+     "sha256": "6e16d8579fdad800f5aa22d7e5a946042711c886d059bc228d9d8a0f33deff56",
+     "bytes": 469536,
+     "features": 773,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "vans",
+     "sha256": "422597cd9dd7b413304418e622b584e485ae4aa0a6714af13b75dc8f3c0b9fbb",
+     "bytes": 666511,
+     "features": 969,
+     "ru_pairs": 2
+    },
+    {
+     "spider": "vkusno_i_tochka_ru",
+     "sha256": "1fce611d9d7748af384172f221f8c0bc84829391fc1af082502e23344e6a37af",
+     "bytes": 1405166,
+     "features": 1002,
+     "ru_pairs": 1001
+    },
+    {
+     "spider": "vtb_ru",
+     "sha256": "d663076c8204d19f91ee49ed764a5255aedcc2485fbca83d32de48f2c8a9f4ad",
+     "bytes": 1773696,
+     "features": 2088,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "weekend_max_mara",
+     "sha256": "295f7429c5ce0dba9e3723a1dd276511f2cd244cfe5aa4c06c4ce9b78e248ddb",
+     "bytes": 306049,
+     "features": 299,
+     "ru_pairs": 25
+    },
+    {
+     "spider": "wildberries",
+     "sha256": "e5d9e0e903f178dd71c5ae5025105c30454ded82175e7d90942e9b93ae9a259c",
+     "bytes": 59890540,
+     "features": 68297,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "winelab_ru",
+     "sha256": "cf5a45ae15dbcbc6bdcdcf9fc9604f1c36ac66e198551dfdc634da23fbae7790",
+     "bytes": 1096567,
+     "features": 1178,
+     "ru_pairs": 1178
+    },
+    {
+     "spider": "yarche_ru",
+     "sha256": "b1fb92b0a9d1425128ad729309158d5f01c1f97f5e90f4dc892450fdeb26bc6b",
+     "bytes": 997636,
+     "features": 1505,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "yermolino_ru",
+     "sha256": "728e55f00b12d5d041cb8606e0efeaf022a01a6a5941575670eedb56483717d1",
+     "bytes": 3326507,
+     "features": 3035,
+     "ru_pairs": 0
+    },
+    {
+     "spider": "zoloto_585_ru",
+     "sha256": "0c48875bf45ae483cf7add59fe0b8774e1a6be10ccb099abe249eee4f1d1ae33",
+     "bytes": 240199,
+     "features": 319,
+     "ru_pairs": 0
+    }
+   ],
+   "snapshot_date": "2026-12-09",
+   "downloaded_at": "2026-12-18",
+   "version": "run 2026-12-05-13-32-33 (завершён 2026-12-09)",
+   "record_date_meaning": null,
+   "license": "Данные CC0, код сборщиков MIT.",
+   "caveat": "ATP — сборщик сайтов организаций и частичный первоисточник Overture Places; записи Overture из ATP не являются независимым подтверждением. Выбраны сборщики с данными по России; у многих точек телефона нет, общие горячие линии повторяются.",
+   "status": "ok",
+   "layer_file": "phonedb/N04.bin",
+   "layer_bytes": 362120,
+   "layer_sha256": "ad34fd8b85ce5080500ed4dcd4d3459b71e8f7b08ff1864f7c44f62b99ad84cd",
+   "counts": {
+    "numbers": 3828,
+    "number_name_pairs": 4613,
+    "raw_records": 6609,
+    "strings": 8147,
+    "spiders_tried": 81,
+    "spiders_with_ru_phone_pairs": 43,
+    "download_errors": []
+   },
+   "evidence_url_template": null
+  },
+  {
+   "id": "N05",
+   "title": "Wikidata: организации России с телефоном",
+   "kind": "NAME",
+   "upstream": "Wikidata",
+   "independence_group": "Wikidata",
+   "role": "справочные названия",
+   "urls": [
+    "https://query.wikidata.org/sparql"
+   ],
+   "files": [
+    {
+     "what": "SPARQL P17=Q159 + P1329 (+P31, метки ru/en)",
+     "sha256": "ecbdc8ba1f76c6752bfd5905d4b801db9dd4766a35183114aa10be891cdae23a"
+    },
+    {
+     "what": "отобранные организации (P31/P279* Q43229, без Q5)",
+     "sha256": "b00d9ce8eef284e50e481ca2a2a4423e38a021011a24822405fac82e0c987ad6"
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "запрос 2026-12-18",
+   "evidence_url_template": "https://www.wikidata.org/wiki/{}",
+   "record_date_meaning": null,
+   "license": "CC0 (структурированные данные Wikidata).",
+   "caveat": "Небольшой дополнительный слой; у организации России может быть иностранный контакт (такие номера отброшены).",
+   "status": "ok",
+   "layer_file": "phonedb/N05.bin",
+   "layer_bytes": 36570,
+   "layer_sha256": "9e3481182df4a6e7c9e173070901ebe38c8bae43c67c559407b6c23bd54d8610",
+   "counts": {
+    "numbers": 497,
+    "number_name_pairs": 504,
+    "raw_records": 504,
+    "strings": 904,
+    "orgs": 480,
+    "phone_values": 519,
+    "phones_not_ru_or_bad": 15,
+    "sparql_rows": 936,
+    "items_all": 554,
+    "org_classes": 208
+   }
+  },
+  {
+   "id": "N06",
+   "title": "Банк России: справочник кредитных организаций",
+   "kind": "NAME",
+   "upstream": "CBR",
+   "independence_group": "Банк России",
+   "role": "официальные названия банков со статусом лицензии",
+   "urls": [
+    "https://www.cbr.ru/CreditInfoWebServ/CreditOrgInfo.asmx"
+   ],
+   "files": [
+    {
+     "what": "enum.xml",
+     "sha256": "7ec0b8f24eb8cc52fe44253c0a03e1747ea086ea16682f6c206041ce8d364f78",
+     "bytes": 123671
+    },
+    {
+     "what": "info_0.xml",
+     "sha256": "64f1c3cfb5c780879a4ed1222d97ce4000ec184520e22c5722a18e00d82484af",
+     "bytes": 187394
+    },
+    {
+     "what": "info_1.xml",
+     "sha256": "80a1a3fbb44f0506d29e7434483d62790750b88f9ae7949dfae14329e2a435b4",
+     "bytes": 186428
+    },
+    {
+     "what": "info_2.xml",
+     "sha256": "740fd10e03c309f15327649566838959460a421ec22dbf3adedf19c295b2386c",
+     "bytes": 173111
+    },
+    {
+     "what": "info_3.xml",
+     "sha256": "8f0c6c729f58ab237e3063221a23a61db8f2a9f682889fd9b4eece3b72e78e51",
+     "bytes": 174992
+    },
+    {
+     "what": "info_4.xml",
+     "sha256": "8e8a6b94ced29a698dbdc6213a68a5989b9fcbe00037680ac7c0a9cac5ea0f81",
+     "bytes": 178133
+    },
+    {
+     "what": "info_5.xml",
+     "sha256": "8bccc4e02c2f4f518c078275f9f256d3e8ef71026bb048b55ecf803b972735b1",
+     "bytes": 184935
+    },
+    {
+     "what": "info_6.xml",
+     "sha256": "897176389775de62e847f4a5fd9f72e927c784cc5c5192af93483a9fd4941b9e",
+     "bytes": 61790
+    },
+    {
+     "what": "wsdl.xml",
+     "sha256": "fa22231444b6acdb3238b81962ed2722fe0c6252e36e38ef75fc6bc8e60d25a1",
+     "bytes": 258150
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "EnumBIC_XML + CreditInfoByIntCodeExXML, 2026-12-18",
+   "evidence_url_template": "https://www.cbr.ru/finorg/foinfo/?ogrn={}",
+   "record_date_meaning": null,
+   "license": "Публичный технический доступ; отдельная лицензия уровня CC0 в документации не указана.",
+   "caveat": "Включены и организации с отозванной лицензией (статус и дата отзыва сохранены). Телефоны проверены только по формату; код города наследуется лишь если явно указан в той же строке. Справочник подписей, не индикатор безопасности звонка.",
+   "status": "ok",
+   "layer_file": "phonedb/N06.bin",
+   "layer_bytes": 53941,
+   "layer_sha256": "eb2c1e30c9868ef40d81b89e975ceb75333e94ef2b6d7f3e4e7109e9b256ae5d",
+   "counts": {
+    "numbers": 666,
+    "number_name_pairs": 667,
+    "raw_records": 667,
+    "strings": 1218,
+    "orgs": 634,
+    "orgs_with_phones": 410,
+    "orgs_active": 358,
+    "unparsed_fragments": 19,
+    "pairs": 667
+   }
+  },
+  {
+   "id": "N07",
+   "title": "YACB featured: подписи номеров",
+   "kind": "NAME",
+   "upstream": "YACB",
+   "independence_group": "YACB / Should I Answer",
+   "role": "подписи (названия и описания) той же семьи, что F01",
+   "urls": [
+    "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/tree/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia",
+    "https://yacb.lom.name/srvapp/get-database/sia.zip"
+   ],
+   "files": [
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_0.dat",
+     "sha256": "8760e2b68966d8481b24f5c307cb6d10ab881af15535d05e20ce0eda4e11b7ff",
+     "bytes": 24
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_1.dat",
+     "sha256": "d5ac26a131f3a028c1d7e60b3cd524d7cd0f9c05db4947e37a60d158f2545f2c",
+     "bytes": 25041
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_2.dat",
+     "sha256": "8760e2b68966d8481b24f5c307cb6d10ab881af15535d05e20ce0eda4e11b7ff",
+     "bytes": 24
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_3.dat",
+     "sha256": "fe9dcb461ead79132c8b213a8a83a30b86461f8ba47c08d02fc5c4cb09096a81",
+     "bytes": 49935
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_4.dat",
+     "sha256": "2f00e83f293460c4917215aed2bce13c69f001d754eda7676c9843a86d73cbf1",
+     "bytes": 53513
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_5.dat",
+     "sha256": "cd76b11aa3d05ba042aff8788faff9acb7c7e7487bdd2dd678a882ec81a66ac8",
+     "bytes": 33081
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_6.dat",
+     "sha256": "3f907a437cc4ffe38dd731f0708d2facdd529127743befd05c4734f84095601a",
+     "bytes": 5297
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_7.dat",
+     "sha256": "930f913c8d72b15a94b9016398940f7767889fda5350c434236fd945fe5a6f86",
+     "bytes": 19774
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_8.dat",
+     "sha256": "8760e2b68966d8481b24f5c307cb6d10ab881af15535d05e20ce0eda4e11b7ff",
+     "bytes": 24
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_9.dat",
+     "sha256": "8760e2b68966d8481b24f5c307cb6d10ab881af15535d05e20ce0eda4e11b7ff",
+     "bytes": 24
+    },
+    {
+     "url": "https://gitlab.com/xynngh/YetAnotherCallBlocker_data/-/raw/550eea8ba61fc5d37a6c146c503661c06484aa4d/assets/sia/featured_slice_info.dat",
+     "sha256": "7ccc66e3421c1c6890a8457ced8eb16ead45550fec3eaf8918ff4e1445a8fc4e",
+     "bytes": 19
+    },
+    {
+     "url": "https://yacb.lom.name/srvapp/get-database/sia.zip (featured_slice_*.dat внутри)",
+     "sha256": "e6b9576cb9f8f9752e857eab39c78db7c4547832bd7627ee383671b045fa4857",
+     "bytes": 50692964
+    }
+   ],
+   "snapshot_date": "2026-12-13",
+   "downloaded_at": "2026-12-18",
+   "version": "featured v1991 (commit 550eea8, 2021-04-24) + featured v2795 (sia.zip 2026-12-13)",
+   "record_date_meaning": null,
+   "license": "В репозитории данных лежит текст GPLv3; полномочия переиздателя на данные Should I Answer не подтверждены.",
+   "caveat": "Подпись — строка из базы YACB: наряду с названиями встречаются описания нежелательных звонков. Это не справочник официальных организаций и не независимое от F01 подтверждение.",
+   "status": "ok",
+   "layer_file": "phonedb/N07.bin",
+   "layer_bytes": 9304,
+   "layer_sha256": "dc58553d1aeba72fd0d0c88c234a74ef2e37c3f489c282fdef41c2cac43a331c",
+   "counts": {
+    "numbers": 370,
+    "number_name_pairs": 418,
+    "raw_records": 691,
+    "strings": 128,
+    "ru_numbers_by_file": {
+     "sia.zip:featured v2795": 369,
+     "commit 550eea8:featured v1991": 325
+    }
+   },
+   "evidence_url_template": null
+  },
+  {
+   "id": "N08",
+   "title": "Банк России: реестры финансового рынка (МФО, КПК, ломбарды, брокеры и др.)",
+   "kind": "NAME",
+   "upstream": "CBR",
+   "independence_group": "Банк России",
+   "role": "официальные названия некредитных финансовых организаций со статусом в реестре",
+   "urls": [
+    "https://www.cbr.ru/registries/"
+   ],
+   "files": [
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_KPK_gov.xlsx",
+     "sha256": "8204b8da5f9150b617889f03c7620a1a6f030dd3d7d72d87ec49d7b52d018b98",
+     "bytes": 902798
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_MFO.xlsx",
+     "sha256": "6493e8f3543789f6ba5d55617001f4ec181a9336654357202526e30618aed7f2",
+     "bytes": 1442856
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_PF.xlsx",
+     "sha256": "ef0c540aa7949652a4e207de0cfc049f87ab6e0178ad4d5d110eaf833b8e8fab",
+     "bytes": 19291
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_PS.xlsx",
+     "sha256": "46e6dff1e156e8d9872bd8e1ee2f030410a718c5fcf3e37aa45bbab4da43d95c",
+     "bytes": 588876
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_brokers.xlsx",
+     "sha256": "983ce8f88bc1d2050b5809723faf2c49e7defe6b2085212418843f5b232db58b",
+     "bytes": 37667
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_dealers.xlsx",
+     "sha256": "141923bde8116433fbd2dd5651b63468436c7af0ba690fe4a32c0686d898df78",
+     "bytes": 40611
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_depositaries.xlsx",
+     "sha256": "b377135104aff26e72640e4ef145f069acd9f65476ebfed56d660808e2dea365",
+     "bytes": 39545
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_financial_platform_op.xlsx",
+     "sha256": "2f0752c130c359819eab1610f3b9720b3b3d048eca88f8349f3ec4f20653ed02",
+     "bytes": 19762
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_forex_dealers.xlsx",
+     "sha256": "02391e47e99436113d36460ea3b4d4375ba0d2117365910b2c556e443a997a27",
+     "bytes": 8735
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_invest_platform_op.xlsx",
+     "sha256": "8cbeb23feb53ce0dc694e211b3f6e8c5bce51f2bea2fd53ddc6ae82ce18d3bae",
+     "bytes": 34198
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_kra.xlsx",
+     "sha256": "ae2eda8a645b30677f38eeec47194b582c5cecd6c6bd28fa52f5bd5fe9de452e",
+     "bytes": 10437
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_managementcompanies.xlsx",
+     "sha256": "fb2c0c4acce25f743cef4a28980823c0b5f8e3a1c0d4d3fbdcbbca44465c2881",
+     "bytes": 172091
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_ois.xlsx",
+     "sha256": "ad4845000a8b773506b6e37ee9aa8237c12ec8b83c89f387016e5b8d27532e1f",
+     "bytes": 14677
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_operator_cs.xlsx",
+     "sha256": "8bb42204e4389d27b3c8ca370522e5fb4e492a5a9ad453baaf666522eb4a0468",
+     "bytes": 9942
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_opp.xlsx",
+     "sha256": "9f981d47a95268f25ac62fb7113a332d3cba5e60dacbf268f209dfaabe3b70a0",
+     "bytes": 134206
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_ossd.xlsx",
+     "sha256": "c899e98b44ae9c598fa710558b9cc150c454192dfee0bef67a583fd488602983",
+     "bytes": 11751
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_reestersavers.xlsx",
+     "sha256": "0b09fbcfdf2044c7b5197680601f6bfccd2b39f0a2ee4c5ccc2a875a9d23794d",
+     "bytes": 14010
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/list_trust.xlsx",
+     "sha256": "d2c3b403127a09dc1bd4b010d6f82706188b8c315cb771827bbb65081d8e79aa",
+     "bytes": 32336
+    },
+    {
+     "url": "https://www.cbr.ru/vfs/finmarkets/files/supervision/reg_bki.xlsx",
+     "sha256": "12e218e8999e1ebcc78831ce6df9fe27d7848770224e176e79b27f661868e424",
+     "bytes": 19669
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "реестры по состоянию на 18.12.2026 (00:00 МСК)",
+   "evidence_url_template": "https://www.cbr.ru/finorg/foinfo/?ogrn={}",
+   "record_date_meaning": null,
+   "license": "Государственные реестры Банка России, опубликованные на cbr.ru; общедоступная информация (ч. 3 ст. 7 Федерального закона № 149-ФЗ). Отдельная лицензия не указана.",
+   "caveat": "Микрофинансовые организации, кредитные кооперативы, ломбарды, брокеры, дилеры, управляющие, депозитарии, регистраторы, бюро кредитных историй, операторы платформ и по приёму платежей. Банки не дублируются: записи с ОГРН кредитной организации из N06 отброшены. Включены и исключённые из реестров (статус сохранён; телефон указан на дату исключения). Телефон из реестра не доказывает, что звонит именно эта организация: им пользуются и мошенники.",
+   "status": "ok",
+   "layer_file": "phonedb/N08.bin",
+   "layer_bytes": 600792,
+   "layer_sha256": "a7463a6214392ba30a8f15fe1cbc4b565989b6f1840a805e27aad4f2e253b03b",
+   "counts": {
+    "numbers": 6723,
+    "number_name_pairs": 7242,
+    "raw_records": 8943,
+    "exact_duplicates_dropped": 1007,
+    "shared_numbers_collapsed": 20,
+    "strings": 13109,
+    "source_stats": {
+     "rows_with_phone": 8354,
+     "pairs": 8943,
+     "skipped_bank_in_N06": 476,
+     "unparsed_fragments": 304
+    }
+   }
+  },
+  {
+   "id": "N09",
+   "title": "ФССП России: управления, отделы судебных приставов, телефонный справочник",
+   "kind": "NAME",
+   "upstream": "FSSP",
+   "independence_group": "ФССП России",
+   "role": "официальные телефоны подразделений службы судебных приставов",
+   "urls": [
+    "https://opendata.fssp.gov.ru/opendata/list.csv"
+   ],
+   "files": [
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-gosreestrul/data-20261127T0000-structure-20260320T1139.csv",
+     "sha256": "6d8b52ca8d15156694b1a378414f8ac4e36cfb8c7ca15c3a7d4e21e2fc6e76ff",
+     "bytes": 446244
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/opendata/7709576929-gosreestrul/meta.csv",
+     "sha256": "10459a14300b147cfd31e121fa6a2b53ed123de56f406690f6070a8c68dcba9d",
+     "bytes": 4893
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-gosreestrul/structure-20260320T1139.csv",
+     "sha256": "e95fd6390a1ad044e897df10ea76f604dba8076a910e19fe09f2022afb6b76e4",
+     "bytes": 3568
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/opendata/list.csv",
+     "sha256": "f60c130466fc11a0792a6b2c710c9b8087507b0a9e4cef9d8cfc8c412967a0cb",
+     "bytes": 7542
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-osp/data-20261126T0000-structure-20251205T1400.csv",
+     "sha256": "edcc993afb68cdc3bb165b4194c47e1457b14bafec0c9ae61507beac43f7cd7e",
+     "bytes": 1337470
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/opendata/7709576929-osp/meta.csv",
+     "sha256": "20758c034eb91daf053868f2e771f4c61819490474dfa38e3db2f16c7bc0afb6",
+     "bytes": 30670
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-osp/structure-20251205T1400.csv",
+     "sha256": "2838d6b73339acb752b2914b6d7fcaa5b305fab1fda6f82e179efcc1cdf6bdfd",
+     "bytes": 1298
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-phonelist/data-20261210T0232-structure-20260528T1520.csv",
+     "sha256": "ab4371586a5c90a7d2b51ebce25434a1bd1c97492ef1854fd083424d42144d7f",
+     "bytes": 9236314
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/opendata/7709576929-phonelist/meta.csv",
+     "sha256": "ad0ed4c5ace74cbe20cfe5634783d0e403442789d3222512f864ce02ff64d64e",
+     "bytes": 203927
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-phonelist/structure-20260528T1520.csv",
+     "sha256": "5e184e85ce6e6c71e695f8516159ead19fda98b964d8314240cd4e312cd537d2",
+     "bytes": 729
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-tolist/data-20260819T0550-structure-20260819T0550.csv",
+     "sha256": "3781df4d5db31136e5110e85f50a3659a0c3f7b16eacd63bdbad4e0be0027eca",
+     "bytes": 255582
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/opendata/7709576929-tolist/meta.csv",
+     "sha256": "55607940bfd15c34080605b4f5aac744b3bc0768aaebe1892171b4c27c884e56",
+     "bytes": 8824
+    },
+    {
+     "url": "https://opendata.fssp.gov.ru/7709576929-tolist/structure-20260819T0550.csv",
+     "sha256": "7b2903997213e6e0fa984d6696c49d7fb77d29de71e2203763d9082e7bbf614f",
+     "bytes": 1695
+    }
+   ],
+   "snapshot_date": "2026-11-26",
+   "downloaded_at": "2026-12-18",
+   "version": "7709576929-osp от 26.11.2026; 7709576929-tolist от 19.08.2026; 7709576929-phonelist от 10.12.2026",
+   "evidence_url_template": null,
+   "record_date_meaning": null,
+   "license": "Открытые данные ФССП России (opendata.fssp.gov.ru, методические рекомендации 4.0); общедоступная информация (ч. 3 ст. 7 Федерального закона № 149-ФЗ). Отдельная лицензия не указана.",
+   "caveat": "Из телефонного справочника работников взяты только подразделение и должность, без имён; мобильные номера сотрудников не включены. ФИО руководителей отделов не используются. Общие справочные номера региона указаны у многих отделов. Государственный реестр профессиональных коллекторских организаций (7709576929-gosreestrul) телефонов не содержит и в слой не входит.",
+   "status": "ok",
+   "layer_file": "phonedb/N09.bin",
+   "layer_bytes": 708500,
+   "layer_sha256": "8231091ee8c3cfd2117b7d427da7824359bd2aa9b20d54e9299d934444f5cc9e",
+   "counts": {
+    "numbers": 10811,
+    "number_name_pairs": 13737,
+    "raw_records": 36300,
+    "exact_duplicates_dropped": 9003,
+    "shared_numbers_collapsed": 111,
+    "strings": 5305,
+    "source_stats": {
+     "tolist_pairs": 154,
+     "tolist_rows": 86,
+     "tolist_unparsed": 2,
+     "osp_pairs": 2451,
+     "osp_help_pairs": 5038,
+     "osp_rows": 2900,
+     "osp_unparsed": 8,
+     "osp_help_unparsed": 1,
+     "phonelist_pairs": 28657,
+     "phonelist_rows": 31022,
+     "phonelist_mobile_skipped": 978,
+     "phonelist_unparsed": 250
+    }
+   }
+  },
+  {
+   "id": "N10",
+   "title": "ФНС России: налоговые инспекции и подведомственные организации",
+   "kind": "NAME",
+   "upstream": "FNS",
+   "independence_group": "ФНС России",
+   "role": "официальные телефоны налоговых органов",
+   "urls": [
+    "https://www.nalog.gov.ru/opendata/7707329152-address/",
+    "https://www.nalog.gov.ru/opendata/7707329152-lowerorganization/"
+   ],
+   "files": [
+    {
+     "url": "https://data.nalog.ru/opendata/7707329152-address/data-20261214-structure-20140714.csv",
+     "sha256": "ffa3548a1181d75bd067192213cba45f2d6dfedd6c241bfb5ce9060b8dc2f632",
+     "bytes": 621373
+    },
+    {
+     "url": "https://data.nalog.ru/opendata/7707329152-lowerorganization/data-20261217-structure-20141118.csv",
+     "sha256": "967018ce5cfa3422d52c2b70515f975bcce3c307c5027cd120d72b0e5818bfcb",
+     "bytes": 5774
+    },
+    {
+     "url": "https://data.nalog.ru/opendata/7707329152-regoffice/data-03012016-structure-11192014.csv",
+     "sha256": "d51c22d4e798e07af7ac26b8a84f051613b1f8c341dc510cbcc177ae000383ff",
+     "bytes": 58125
+    }
+   ],
+   "snapshot_date": "2026-12-14",
+   "downloaded_at": "2026-12-18",
+   "version": "address от 14.12.2026; lowerorganization от 17.12.2026",
+   "evidence_url_template": null,
+   "record_date_meaning": null,
+   "license": "Открытые данные ФНС России (nalog.gov.ru/opendata); общедоступная информация (ч. 3 ст. 7 Федерального закона № 149-ФЗ). Отдельная лицензия не указана.",
+   "caveat": "Небольшой слой: многие инспекции указывают единый номер 8 800 222-22-22. Набор региональных управлений (regoffice) не обновлялся с 2016 года и не использован.",
+   "status": "ok",
+   "layer_file": "phonedb/N10.bin",
+   "layer_bytes": 40431,
+   "layer_sha256": "ee296c5372b7026709f50c05c0521b5658333cd908bd0609eb2bf3c9a6b0b967",
+   "counts": {
+    "numbers": 214,
+    "number_name_pairs": 240,
+    "raw_records": 692,
+    "exact_duplicates_dropped": 209,
+    "shared_numbers_collapsed": 1,
+    "strings": 437,
+    "source_stats": {
+     "address_rows": 356,
+     "address_pairs": 379,
+     "address_reg_pairs": 303,
+     "address_reg_unparsed": 39,
+     "address_unparsed": 12,
+     "lower_rows": 8,
+     "lower_pairs": 10
+    }
+   }
+  },
+  {
+   "id": "N11",
+   "title": "Портал открытых данных Правительства Москвы (data.mos.ru)",
+   "kind": "NAME",
+   "upstream": "data.mos.ru",
+   "independence_group": "Правительство Москвы",
+   "role": "телефоны городских учреждений и организаций Москвы",
+   "urls": [
+    "https://data.mos.ru/"
+   ],
+   "files": [
+    {
+     "dataset_id": 493,
+     "title": "Дома культуры и клубы",
+     "version": 3,
+     "release": 1175,
+     "file_id": "b8b3a42f-e706-42d0-8ed3-c1bb8d6db721",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b8b3a42f-e706-42d0-8ed3-c1bb8d6db721",
+     "sha256": "c9864d74429acfd1699049525a81cdfdb476b6ac87afe7f20e0329733ddba4c6",
+     "pairs": 192
+    },
+    {
+     "dataset_id": 495,
+     "title": "Кинотеатры",
+     "version": 3,
+     "release": 130,
+     "file_id": "fabd4877-79d6-408e-88a8-8481ad6cf6c0",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=fabd4877-79d6-408e-88a8-8481ad6cf6c0",
+     "sha256": "d8fae66a27490330d5548ac547421e0f1191d38476acc07b3025b17cda886885",
+     "pairs": 20
+    },
+    {
+     "dataset_id": 499,
+     "title": "Организации, находящиеся в ведомственном подчинении Департамента жилищно-коммунального хозяйства города Москвы",
+     "version": 3,
+     "release": 26,
+     "file_id": "b0a9481d-97d1-4c80-a81e-6e4f718de1a1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b0a9481d-97d1-4c80-a81e-6e4f718de1a1",
+     "sha256": "7d76455f4039296457ea09a5e3d376a12153abd4508c5f3030ce2c5d540b5d46",
+     "pairs": 27
+    },
+    {
+     "dataset_id": 502,
+     "title": "Больницы детские и специализированные",
+     "version": 2,
+     "release": 220,
+     "file_id": "e579b0c1-4386-4d33-8358-eacf9810d937",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e579b0c1-4386-4d33-8358-eacf9810d937",
+     "sha256": "b6058cdcf87825159c34a70552b321e26405be9025882f1421fd17b5fd899c55",
+     "pairs": 30
+    },
+    {
+     "dataset_id": 503,
+     "title": "Поликлиническая помощь взрослым",
+     "version": 3,
+     "release": 805,
+     "file_id": "f87a3efc-4ae0-445e-8045-e9b705fcb5c5",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f87a3efc-4ae0-445e-8045-e9b705fcb5c5",
+     "sha256": "785e0d3d130e18fee5ba057da1cb495cc8c02c48c826242dd404c9558bdbcddc",
+     "pairs": 526
+    },
+    {
+     "dataset_id": 504,
+     "title": "Госпитали для ветеранов",
+     "version": 2,
+     "release": 135,
+     "file_id": "5f06c503-fe47-45b6-b44b-fc5441dcd2d7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=5f06c503-fe47-45b6-b44b-fc5441dcd2d7",
+     "sha256": "ce26a063c4c7272316aa0bd4721d2fb0cc54d9011fab9297c6506635432d4cb0",
+     "pairs": 7
+    },
+    {
+     "dataset_id": 505,
+     "title": "Поликлиническая помощь детям",
+     "version": 3,
+     "release": 413,
+     "file_id": "b10f1a55-84cb-479b-804d-b594153be53f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b10f1a55-84cb-479b-804d-b594153be53f",
+     "sha256": "10553ea75ee2bb8b75c06673d888b02813f79c2817caaf52d71c11394fbc0557",
+     "pairs": 413
+    },
+    {
+     "dataset_id": 506,
+     "title": "Стоматологические поликлиники детские",
+     "version": 2,
+     "release": 404,
+     "file_id": "789fae5f-71b6-4f30-980f-3f969e1e6820",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=789fae5f-71b6-4f30-980f-3f969e1e6820",
+     "sha256": "349ec1bc3a1a10d90a920ca56a6042a528ec89b51d780e4f231fbc5e04630324",
+     "pairs": 130
+    },
+    {
+     "dataset_id": 507,
+     "title": "Диспансеры",
+     "version": 3,
+     "release": 201,
+     "file_id": "3e2aa138-ba96-49af-a362-d32915cfa0ce",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3e2aa138-ba96-49af-a362-d32915cfa0ce",
+     "sha256": "402c7775d3af70c6ed4a0e8bd95f8065530048c31a57ebc247b8317727fc285b",
+     "pairs": 145
+    },
+    {
+     "dataset_id": 509,
+     "title": "Женские консультации",
+     "version": 2,
+     "release": 582,
+     "file_id": "3c84052a-6d07-4344-b472-0f660ae59dcb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3c84052a-6d07-4344-b472-0f660ae59dcb",
+     "sha256": "f293c320d9bb933b0c6acc4d0c48e324da8256c960b5866707394d4b60af737a",
+     "pairs": 161
+    },
+    {
+     "dataset_id": 510,
+     "title": "Санатории",
+     "version": 2,
+     "release": 164,
+     "file_id": "9716c726-be58-4c21-8730-98d79cde1c7f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9716c726-be58-4c21-8730-98d79cde1c7f",
+     "sha256": "3d9b45a3335763bd001a808b20e976e6155dc7b14d0452ef01c58c838466d779",
+     "pairs": 45
+    },
+    {
+     "dataset_id": 512,
+     "title": "Молочные кухни",
+     "version": 2,
+     "release": 493,
+     "file_id": "94de66ac-ad8c-48f0-bcf5-cb2a7073238a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=94de66ac-ad8c-48f0-bcf5-cb2a7073238a",
+     "sha256": "8f8ba29486ca97f60de1c6f378cb700554d376679b5c25b06dfad34140db8d0d",
+     "pairs": 496
+    },
+    {
+     "dataset_id": 514,
+     "title": "Родильные дома",
+     "version": 2,
+     "release": 445,
+     "file_id": "d66376c9-99f6-4c6f-9014-91b1469bc988",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d66376c9-99f6-4c6f-9014-91b1469bc988",
+     "sha256": "27abe3441734c4386574d12da44bb3d2af5c9b87bd1d0e575b53aa4694959cb4",
+     "pairs": 36
+    },
+    {
+     "dataset_id": 515,
+     "title": "Станции переливания крови",
+     "version": 2,
+     "release": 395,
+     "file_id": "b40b45e7-435a-44c4-93e8-ffa1d1aa77ab",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b40b45e7-435a-44c4-93e8-ffa1d1aa77ab",
+     "sha256": "42e0dc7d64cac483d724bc058c73bd51a6f30f0e2332b37515dd82f6c7897ee7",
+     "pairs": 29
+    },
+    {
+     "dataset_id": 516,
+     "title": "Скорая и неотложная медицинская помощь",
+     "version": 2,
+     "release": 273,
+     "file_id": "9e896975-9fb2-4897-bd33-702b1d9f3a4e",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9e896975-9fb2-4897-bd33-702b1d9f3a4e",
+     "sha256": "d4fed4d57e35c0e4fa5720913a129f197d324562a43eb898e93c37913da12aaa",
+     "pairs": 153
+    },
+    {
+     "dataset_id": 517,
+     "title": "Больницы взрослые",
+     "version": 2,
+     "release": 637,
+     "file_id": "d8822dc8-087c-4fe6-8d74-81271153f4d9",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d8822dc8-087c-4fe6-8d74-81271153f4d9",
+     "sha256": "28bfe1c56d09a0f2d6f8d08feacf157816d5c14f23199cbb4275384ae599e991",
+     "pairs": 74
+    },
+    {
+     "dataset_id": 518,
+     "title": "Стоматологические поликлиники взрослые",
+     "version": 2,
+     "release": 196,
+     "file_id": "4dba1ff5-b929-4895-afea-ce3bf9679aee",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=4dba1ff5-b929-4895-afea-ce3bf9679aee",
+     "sha256": "3ef1208409eaf444765739890f15cc1312af360b4cc44151c20a2629f2c7fa05",
+     "pairs": 195
+    },
+    {
+     "dataset_id": 519,
+     "title": "Хосписы",
+     "version": 2,
+     "release": 134,
+     "file_id": "27234772-42f3-4d62-888e-fdd233913543",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=27234772-42f3-4d62-888e-fdd233913543",
+     "sha256": "3efe7102eb1a1a8a966d8c29c4c190694ffb00a22df2fb162a73bd1c5b3545d5",
+     "pairs": 26
+    },
+    {
+     "dataset_id": 526,
+     "title": "Библиотеки",
+     "version": 3,
+     "release": 1574,
+     "file_id": "2e787a7e-c84e-42c7-bef3-f1fead947ce5",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=2e787a7e-c84e-42c7-bef3-f1fead947ce5",
+     "sha256": "7cff1c6007c99cf74e05529619cc831ca75ccda466cb32987729af1a6e9aeef3",
+     "pairs": 738
+    },
+    {
+     "dataset_id": 527,
+     "title": "Выставочные залы",
+     "version": 4,
+     "release": 171,
+     "file_id": "8ee00a86-d74a-423b-aed3-0ec11c3fdaa0",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=8ee00a86-d74a-423b-aed3-0ec11c3fdaa0",
+     "sha256": "2f3e6e62d040902dc4151e9f9420f0fbbc9c71ec5f457fdbf74b02cece7c2861",
+     "pairs": 28
+    },
+    {
+     "dataset_id": 528,
+     "title": "Концертные организации",
+     "version": 3,
+     "release": 776,
+     "file_id": "fb300372-bece-4baf-a046-0d80d12968d2",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=fb300372-bece-4baf-a046-0d80d12968d2",
+     "sha256": "4236cec893bf058b4ca6d9b88cf913e66ead7dd1f20d069075be2038ed44c81e",
+     "pairs": 28
+    },
+    {
+     "dataset_id": 529,
+     "title": "Музеи",
+     "version": 3,
+     "release": 1282,
+     "file_id": "97111e38-f904-4391-8718-1236af208e07",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=97111e38-f904-4391-8718-1236af208e07",
+     "sha256": "b429c60e693b8c050e9846a3ee861de5c5e846b5fe665054cbec04e487dc91ea",
+     "pairs": 71
+    },
+    {
+     "dataset_id": 531,
+     "title": "Театры",
+     "version": 3,
+     "release": 1249,
+     "file_id": "3f2bce63-3a09-47c0-9bfd-bf9bc5e18679",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3f2bce63-3a09-47c0-9bfd-bf9bc5e18679",
+     "sha256": "b49d01ffea888938ceb03d9bef7224b9942d67c038d10044bb15f791c6086acd",
+     "pairs": 117
+    },
+    {
+     "dataset_id": 589,
+     "title": "Органы записи актов гражданского состояния (структурные подразделения Управления ЗАГС Москвы)",
+     "version": 6,
+     "release": 323,
+     "file_id": "3a6949d4-dcee-44d4-98fb-f5d48b42348f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3a6949d4-dcee-44d4-98fb-f5d48b42348f",
+     "sha256": "e7f1231c6823e73a951178066d35c8434e85122ea92e13aad232ff7bf49e1eaf",
+     "pairs": 42
+    },
+    {
+     "dataset_id": 590,
+     "title": "Судебные участки мировых судей города Москвы",
+     "version": 5,
+     "release": 63,
+     "file_id": "f12c0bea-6898-4f2a-89ba-5c6485c89b59",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f12c0bea-6898-4f2a-89ba-5c6485c89b59",
+     "sha256": "62fc31dade3f813cbc2a805976a41d22dea78a9764a190ee7121ad398a07158c",
+     "pairs": 471
+    },
+    {
+     "dataset_id": 594,
+     "title": "Отделы жилищных субсидий Государственного казенного учреждения города Москвы «Городской центр жилищных субсидий»",
+     "version": 4,
+     "release": 38,
+     "file_id": "24649e71-58b6-4ace-b7d4-3a8819af0cfb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=24649e71-58b6-4ace-b7d4-3a8819af0cfb",
+     "sha256": "d67cbc4fbdd843b171ed9cc6ded7cf963bb820a5c55d8315255928c2c21fb666",
+     "pairs": 3
+    },
+    {
+     "dataset_id": 600,
+     "title": "Геронтопсихиатрические центры",
+     "version": 3,
+     "release": 304,
+     "file_id": "b322e108-c40c-4e9d-a2ad-8874527c71ce",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b322e108-c40c-4e9d-a2ad-8874527c71ce",
+     "sha256": "59ecf1b2ac2bc36c7bf9e377c463dee3c04f7c8558f5e7ce090747fab2f20797",
+     "pairs": 10
+    },
+    {
+     "dataset_id": 601,
+     "title": "Социальные дома",
+     "version": 3,
+     "release": 339,
+     "file_id": "114bb499-9217-443c-a7e0-6b11a6aee54d",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=114bb499-9217-443c-a7e0-6b11a6aee54d",
+     "sha256": "91e2f2bb69fbe2261c50c1f1891343655d58bdcbe60d60cf8faa7ba38155d7b2",
+     "pairs": 33
+    },
+    {
+     "dataset_id": 604,
+     "title": "Мои семейные центры. Мои особые семейные центры. Кризисный центр помощи женщинам и детям. Социально-реабилитационные центры для несовершеннолетних",
+     "version": 3,
+     "release": 401,
+     "file_id": "486bcd05-61e3-4bc0-840a-9cb92dfd80c6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=486bcd05-61e3-4bc0-840a-9cb92dfd80c6",
+     "sha256": "92b20a388a5358da6fa38f69b716e074044282690a8d5d19dd7511016796706a",
+     "pairs": 84
+    },
+    {
+     "dataset_id": 605,
+     "title": "Центры психологической помощи",
+     "version": 3,
+     "release": 5910,
+     "file_id": "9b517850-7746-402f-baff-ea364870e2b1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9b517850-7746-402f-baff-ea364870e2b1",
+     "sha256": "ada151c895a2bb97a4537434a52c7a1c521e6c8be944b2b8fa12824cd40bbc66",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 607,
+     "title": "Объекты ритуального обслуживания",
+     "version": 5,
+     "release": 189,
+     "file_id": "7a4d2d6a-f865-4fc6-b4ad-2adbc67302cb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7a4d2d6a-f865-4fc6-b4ad-2adbc67302cb",
+     "sha256": "e4867cb01c5ff78caf06def01219c90088b1aee0a9df18bd5e7d9db531c3a8f0",
+     "pairs": 192
+    },
+    {
+     "dataset_id": 611,
+     "title": "Многофункциональные центры предоставления государственных и муниципальных услуг",
+     "version": 7,
+     "release": 156,
+     "file_id": "a498864e-1824-4163-a11b-359837d02364",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=a498864e-1824-4163-a11b-359837d02364",
+     "sha256": "a14501e230bd30d8ccfa8e2c250cbfad9f89c9e895bca1686f7d0eaa769896c5",
+     "pairs": 137
+    },
+    {
+     "dataset_id": 629,
+     "title": "Спортивные объекты города Москвы",
+     "version": 3,
+     "release": 771,
+     "file_id": "2a7fdb72-3728-4e57-9857-f682571eb325",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=2a7fdb72-3728-4e57-9857-f682571eb325",
+     "sha256": "04e37f6e4b68dde352f948c303b8eb921ba0a995638a8c62fbb9615486c72b6f",
+     "pairs": 943
+    },
+    {
+     "dataset_id": 652,
+     "title": "Инфраструктура поддержки малого и среднего предпринимательства",
+     "version": 4,
+     "release": 30,
+     "file_id": "3fb39542-a0ca-4b44-acce-8b94e3de0a52",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3fb39542-a0ca-4b44-acce-8b94e3de0a52",
+     "sha256": "6e1aaaddb0e6ceed6464984c6b84fe9134bb01854faf82cd8031c47c64bd8734",
+     "pairs": 8
+    },
+    {
+     "dataset_id": 744,
+     "title": "Приюты для бродячих животных",
+     "version": 4,
+     "release": 154,
+     "file_id": "ff1ffa42-1ab9-43c2-acf0-7ccd981c512b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=ff1ffa42-1ab9-43c2-acf0-7ccd981c512b",
+     "sha256": "8fb4ab6cf8ac65025a1f3cd67273885d1a61e53862ffed618aec25f1d5cda8f6",
+     "pairs": 12
+    },
+    {
+     "dataset_id": 749,
+     "title": "Специализированные службы по вопросам похоронного дела",
+     "version": 4,
+     "release": 48,
+     "file_id": "d1545d41-e2cd-4e82-9555-53cf3261b3b2",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d1545d41-e2cd-4e82-9555-53cf3261b3b2",
+     "sha256": "a562352370b825f810b33740fbe5e2480013ea0f297cfd20d611a86d7881e13f",
+     "pairs": 27
+    },
+    {
+     "dataset_id": 1034,
+     "title": "Учреждения, осуществляющие управленческие функции",
+     "version": 5,
+     "release": 879,
+     "file_id": "01abbb4b-4fef-4dcb-9f9a-688f9598e6d8",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=01abbb4b-4fef-4dcb-9f9a-688f9598e6d8",
+     "sha256": "531f2d2e84b25a67bcdc083aa59f35060fca90dae7ae7f9ee7e78397fddede27",
+     "pairs": 11
+    },
+    {
+     "dataset_id": 1043,
+     "title": "Пункты выдачи технических средств реабилитации",
+     "version": 4,
+     "release": 5419,
+     "file_id": "c9017c2a-4b93-4bb3-92ea-a272a32ae677",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=c9017c2a-4b93-4bb3-92ea-a272a32ae677",
+     "sha256": "786d75b85d4f24c11a1c843937f19d28d64e2d44a04b5f65cb2e19679f069fb3",
+     "pairs": 17
+    },
+    {
+     "dataset_id": 1044,
+     "title": "Учреждения социальной помощи для бездомных граждан",
+     "version": 3,
+     "release": 283,
+     "file_id": "792d575e-f0b5-41e7-bd2d-309ef5c1000b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=792d575e-f0b5-41e7-bd2d-309ef5c1000b",
+     "sha256": "62171752ea382d6bd385884747951109cab190d5bf7fe8a6ebfe54f9c79fc319",
+     "pairs": 10
+    },
+    {
+     "dataset_id": 1051,
+     "title": "Специализированные стоянки",
+     "version": 3,
+     "release": 56,
+     "file_id": "d438b903-ac5b-4ea6-a827-8697eca2bc70",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d438b903-ac5b-4ea6-a827-8697eca2bc70",
+     "sha256": "9e16a0f1785a401f82f64319637795d14f07a6e1e4504c405a44f37015fb4c5e",
+     "pairs": 20
+    },
+    {
+     "dataset_id": 1098,
+     "title": "Места приема экзаменов на получение удостоверения на право управления самоходной техникой",
+     "version": 4,
+     "release": 139,
+     "file_id": "7fff80db-b961-44ee-bd90-20f0b11461f1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7fff80db-b961-44ee-bd90-20f0b11461f1",
+     "sha256": "8c4cfa2b4f18846cdd9ea951466e1d558898030e826e6775e86004baae0cef18",
+     "pairs": 7
+    },
+    {
+     "dataset_id": 1133,
+     "title": "Учебно-методические центры по гражданской обороне и чрезвычайным ситуациям",
+     "version": 4,
+     "release": 76,
+     "file_id": "05fed1a9-da7b-402c-b6fb-c82f9267b9ec",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=05fed1a9-da7b-402c-b6fb-c82f9267b9ec",
+     "sha256": "e33011f99d0673e9e7c7be6b93ef3d39153c612cc390a6e3a4198c6203423e76",
+     "pairs": 12
+    },
+    {
+     "dataset_id": 1135,
+     "title": "Учебно-консультационные пункты по гражданской обороне и чрезвычайным ситуациям",
+     "version": 3,
+     "release": 147,
+     "file_id": "242406bf-04fd-46ec-8128-2110d87a4e5a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=242406bf-04fd-46ec-8128-2110d87a4e5a",
+     "sha256": "42d605d71b5b6255a8e7689bcdba9bab08bafc40ae213b4cb7261a8a4c5f77e7",
+     "pairs": 165
+    },
+    {
+     "dataset_id": 1136,
+     "title": "Территориальные подразделения Департамента по делам гражданской обороны, чрезвычайным ситуациям и пожарной безопасности города Москвы",
+     "version": 4,
+     "release": 87,
+     "file_id": "91de023c-62b8-49b8-947a-eac29f4c9cc8",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=91de023c-62b8-49b8-947a-eac29f4c9cc8",
+     "sha256": "190128af19253606e3b5ce35d7bdf0d2488f74b0800e389898ab771b731bc98a",
+     "pairs": 13
+    },
+    {
+     "dataset_id": 1181,
+     "title": "Образовательные учреждения",
+     "version": 3,
+     "release": 1376,
+     "file_id": "031e79dd-64f7-47d1-af4d-20abde436693",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=031e79dd-64f7-47d1-af4d-20abde436693",
+     "sha256": "ab37699782edea4d098ced9b80b18a3c8f666483638be0f1f71234f822c07fed",
+     "pairs": 233
+    },
+    {
+     "dataset_id": 1193,
+     "title": "Ветеринарные учреждения",
+     "version": 4,
+     "release": 382,
+     "file_id": "b8f96590-6889-46cc-9902-ba18f32e026a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b8f96590-6889-46cc-9902-ba18f32e026a",
+     "sha256": "9c228056c6df7cbc5ec43d4154210cb5c6f6e216e810f251b78a7e0c4157c1bb",
+     "pairs": 28
+    },
+    {
+     "dataset_id": 1200,
+     "title": "Информация о территориальных подразделениях Департамента городского имущества города Москвы",
+     "version": 4,
+     "release": 47,
+     "file_id": "975421f1-617c-449f-a3d6-81a9100256ec",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=975421f1-617c-449f-a3d6-81a9100256ec",
+     "sha256": "0047c85d15f31672ada3d8783ee930d194fc8155c88fd702919fb1282e8a62bb",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 1257,
+     "title": "Дневные стационары",
+     "version": 2,
+     "release": 339,
+     "file_id": "2db2eea5-aa7b-4851-a052-4ecf168e7c8c",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=2db2eea5-aa7b-4851-a052-4ecf168e7c8c",
+     "sha256": "b18b54d4fac4c6151653f242a483113aaba5e6ba9291d7edeb771b5db519107c",
+     "pairs": 242
+    },
+    {
+     "dataset_id": 1258,
+     "title": "Центры спортивной медицины и реабилитации",
+     "version": 2,
+     "release": 107,
+     "file_id": "a885ecee-7623-4f4b-af5b-1338bf3026c7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=a885ecee-7623-4f4b-af5b-1338bf3026c7",
+     "sha256": "92fe5b7c550f3976967fa36c4fd80e0e57fbc167552619234f123432547ce7a8",
+     "pairs": 22
+    },
+    {
+     "dataset_id": 1259,
+     "title": "Специализированные медицинские учреждения",
+     "version": 2,
+     "release": 362,
+     "file_id": "b640f0f8-fc1b-4693-9817-01a856052579",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b640f0f8-fc1b-4693-9817-01a856052579",
+     "sha256": "4cf97b42eff4c719afe095d937b212c58903898d1e33d1255329993704eaf83f",
+     "pairs": 93
+    },
+    {
+     "dataset_id": 1260,
+     "title": "Травматологические пункты",
+     "version": 2,
+     "release": 313,
+     "file_id": "92d0885c-b0a4-46ad-a6cf-eb929825459e",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=92d0885c-b0a4-46ad-a6cf-eb929825459e",
+     "sha256": "8821b61873f866b87ab63c6cef760d6d50b409209696e84d943862f6c2bbb949",
+     "pairs": 126
+    },
+    {
+     "dataset_id": 1301,
+     "title": "Перечень аптечных организаций, имеющих право на обеспечение отдельных категорий граждан лекарственными препаратами и изделиями медицинского назначения по рецептам врачей бесплатно или с 50-процентной скидкой",
+     "version": 2,
+     "release": 270,
+     "file_id": "6315eaaf-616a-4423-8544-daf772b56310",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=6315eaaf-616a-4423-8544-daf772b56310",
+     "sha256": "85a2c2e9fbf7f3046dd9529e263434674eb587106abdb003a2d59bd8bbaa783e",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 1342,
+     "title": "Штабы городских народных дружин",
+     "version": 3,
+     "release": 52,
+     "file_id": "21cd1493-846f-40a1-8b5d-d2c8de9171bb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=21cd1493-846f-40a1-8b5d-d2c8de9171bb",
+     "sha256": "f1bbb525dbf5ed3ad796efc186dfeaff8bf18b68fe473ce521ede7a24a438c83",
+     "pairs": 19
+    },
+    {
+     "dataset_id": 1343,
+     "title": "Справочник органов исполнительной власти города Москвы",
+     "version": 9,
+     "release": 668,
+     "file_id": "5e598fff-64ef-47ba-8e44-dd578c6b0d7f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=5e598fff-64ef-47ba-8e44-dd578c6b0d7f",
+     "sha256": "b70bb4af153083773c2d062addcc659d4798a9f9372de1c1d13b9a02fb7adabf",
+     "pairs": 374
+    },
+    {
+     "dataset_id": 1465,
+     "title": "Парковые территории",
+     "version": 7,
+     "release": 4018,
+     "file_id": "1efdc63c-32b1-4367-8ae7-42875cb78ffb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=1efdc63c-32b1-4367-8ae7-42875cb78ffb",
+     "sha256": "42f851ce0e4c0a2b166532f3e67a400ede08771de818c9673b601b70d29db80d",
+     "pairs": 876
+    },
+    {
+     "dataset_id": 1493,
+     "title": "Организации для детей-сирот и детей, оставшихся без попечения родителей",
+     "version": 3,
+     "release": 6878,
+     "file_id": "79c12d96-7b14-4d9f-9a3e-977ec3a08416",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=79c12d96-7b14-4d9f-9a3e-977ec3a08416",
+     "sha256": "c26dcd074c1e2baa62f8fc5f06f04cca1370b6675362f1003b1e191cc1668bb7",
+     "pairs": 18
+    },
+    {
+     "dataset_id": 1561,
+     "title": "Структурные подразделения Объединения административно-технических инспекций города Москвы",
+     "version": 3,
+     "release": 45,
+     "file_id": "f2b6bbfd-19a6-4c75-b4ad-9602f148267f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f2b6bbfd-19a6-4c75-b4ad-9602f148267f",
+     "sha256": "ae1ad138cc78f79da3dd495d2869d4aef3896e1a1462907001ecaeab20e2ba21",
+     "pairs": 14
+    },
+    {
+     "dataset_id": 1562,
+     "title": "Структурные подразделения Гостехнадзора города Москвы",
+     "version": 3,
+     "release": 44,
+     "file_id": "7badb24a-8ea8-4739-bfb2-65ae8a8fca94",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7badb24a-8ea8-4739-bfb2-65ae8a8fca94",
+     "sha256": "51a740be80f483775ef69dd2af13ecf3c65f1d2adbee65960de928a2cc2559d4",
+     "pairs": 11
+    },
+    {
+     "dataset_id": 1581,
+     "title": "Торгово-сервисные предприятия, предоставляющие скидки на товары и услуги держателям социальных карт",
+     "version": 5,
+     "release": 659,
+     "file_id": "0ac0558f-d79b-4d9e-9fc1-ca7ab8cac87b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=0ac0558f-d79b-4d9e-9fc1-ca7ab8cac87b",
+     "sha256": "854da267d7161fdfa494688ea404c858c69befbe8751bb2cc0ee2883eecf0d9c",
+     "pairs": 9849
+    },
+    {
+     "dataset_id": 1661,
+     "title": "Районные подразделения государственного казенного учреждения города Москвы «Московская безопасность»",
+     "version": 4,
+     "release": 3,
+     "file_id": "99e31e65-bc91-4ff9-b3f3-17defb4a8cc1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=99e31e65-bc91-4ff9-b3f3-17defb4a8cc1",
+     "sha256": "3f729ed14b6f11437db988c602138be26aaea4d449f2e6936a07931e3ebe38aa",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 1881,
+     "title": "Автовокзалы и автостанции Москвы",
+     "version": 1,
+     "release": 50,
+     "file_id": "e5dbf4cb-e080-4be9-862b-81d02be6460b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e5dbf4cb-e080-4be9-862b-81d02be6460b",
+     "sha256": "857332d9d9d18ca56ada7c8af52257443d06eda5e24896adb04f9a061a95f025",
+     "pairs": 8
+    },
+    {
+     "dataset_id": 1903,
+     "title": "Общественное питание в Москве",
+     "version": 1,
+     "release": 328,
+     "file_id": "16b668dd-ade6-4578-ab27-6c416e861f1b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=16b668dd-ade6-4578-ab27-6c416e861f1b",
+     "sha256": "e8b1dafa1d2717c4161f856a15461d0bf163041c1d745810c5b2debfd1f05e1b",
+     "pairs": 5531
+    },
+    {
+     "dataset_id": 1904,
+     "title": "Бытовые услуги на территории Москвы",
+     "version": 2,
+     "release": 239,
+     "file_id": "75179cb7-1b93-43bd-87e6-c9a4f210c00e",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=75179cb7-1b93-43bd-87e6-c9a4f210c00e",
+     "sha256": "c3797c668ec389ef9e6c705a929c2d4884615326376a4543fc5e0a3830cbeac0",
+     "pairs": 5820
+    },
+    {
+     "dataset_id": 1930,
+     "title": "Архивы Москвы",
+     "version": 3,
+     "release": 101,
+     "file_id": "a6ce2e76-0e44-43b6-af27-ec8dfab8b0a1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=a6ce2e76-0e44-43b6-af27-ec8dfab8b0a1",
+     "sha256": "b351f22d88a04fbcea8ff2f4539951ac7770dbcd6657daf68056a6acaeb1e580",
+     "pairs": 9
+    },
+    {
+     "dataset_id": 1939,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих переданные полномочия Российской Федерации в области охраны здоровья граждан",
+     "version": 4,
+     "release": 164,
+     "file_id": "3e7d4ba9-5b40-4784-9d2b-7e17bbb60d4f",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3e7d4ba9-5b40-4784-9d2b-7e17bbb60d4f",
+     "sha256": "67cb1241a49632dfb2e20a6490f0f853c648c314114cf46a265f68afbb7fb195",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 1957,
+     "title": "Танатологические отделения (морги)",
+     "version": 3,
+     "release": 31,
+     "file_id": "699ed074-9725-4c20-bae4-35556cd484e6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=699ed074-9725-4c20-bae4-35556cd484e6",
+     "sha256": "d77b00c11ef721fab9e97a11648440c99f03962b8038b9b477b0e074a577dec0",
+     "pairs": 24
+    },
+    {
+     "dataset_id": 1958,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих переданные полномочия Российской Федерации в области образования",
+     "version": 3,
+     "release": 106,
+     "file_id": "bd9b284f-fc0c-40ac-aaa7-6e27ef059a2e",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=bd9b284f-fc0c-40ac-aaa7-6e27ef059a2e",
+     "sha256": "6a5a3c1e22b28a82bcbeba0ad0f1bd4910f190088969c8e4d00bd4e4f6429270",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 1990,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих полномочия в области содействия занятости населения и переданное полномочие по осуществлению социальных выплат гражданам, признанным в установленном порядке безработными",
+     "version": 3,
+     "release": 75,
+     "file_id": "d685bbfc-450c-48c2-a908-35226f794bd6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d685bbfc-450c-48c2-a908-35226f794bd6",
+     "sha256": "638b1856a142e03e579d3479a395edb20773f8ac20f4c9c9085406507a5c68db",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 2000,
+     "title": "Перечень ведомств, предоставляющих услуги через Центры госуслуг",
+     "version": 2,
+     "release": 167,
+     "file_id": "206ad9c4-87e9-4012-8c34-fffca102cdca",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=206ad9c4-87e9-4012-8c34-fffca102cdca",
+     "sha256": "7f5917e231155a4fb1c09f463f3f38454220ab73b7acd0f2f189b259514c65f3",
+     "pairs": 194
+    },
+    {
+     "dataset_id": 2023,
+     "title": "Перечень негосударственных образовательных организаций города Москвы, реализующих программу дошкольного образования",
+     "version": 2,
+     "release": 137,
+     "file_id": "7d94fa8b-87d2-4707-b31d-d652d66dee56",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7d94fa8b-87d2-4707-b31d-d652d66dee56",
+     "sha256": "38cc20fc1f25cfa22fcfc184e4e42deb5cd418d1c7641a0ac5e52ca88e991cac",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2117,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих полномочия в области государственной экспертизы проектной документации, государственной экспертизы результатов инженерных изысканий и в области контроля за соблюдением органами местного самоуправления законодательства о градостроительной деятельности",
+     "version": 4,
+     "release": 99,
+     "file_id": "a1c3573c-880a-439e-89a4-f946eca43738",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=a1c3573c-880a-439e-89a4-f946eca43738",
+     "sha256": "14d3b60164f301dcbdb1960d376b3291e5cc7da2a28e5b1f14705410e07e9947",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 2254,
+     "title": "Технопарки Москвы",
+     "version": 1,
+     "release": 39,
+     "file_id": "831a919a-afc5-454b-9401-f90b7c1ca430",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=831a919a-afc5-454b-9401-f90b7c1ca430",
+     "sha256": "48e28cc4b39b8ae8a4895e44b22b90d5c39494c85a5a4ff22a494b1af9629dd5",
+     "pairs": 37
+    },
+    {
+     "dataset_id": 2263,
+     "title": "Образовательные учреждения города Москвы",
+     "version": 6,
+     "release": 404,
+     "file_id": "b74b97f7-a061-4953-9cef-0601cabcb46a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b74b97f7-a061-4953-9cef-0601cabcb46a",
+     "sha256": "050a24273bc835befbec59aa86d1ea2d6672c622e60a17f47d62a335fcd9c11c",
+     "pairs": 547
+    },
+    {
+     "dataset_id": 2265,
+     "title": "Католические храмы",
+     "version": 1,
+     "release": 120,
+     "file_id": "1950423a-9bb1-4edd-a4f0-35e761af14f7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=1950423a-9bb1-4edd-a4f0-35e761af14f7",
+     "sha256": "9a0aaf1d749d8509c116d85ddf44bd7679a53108b10ec22f53706da8a7bdde61",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2266,
+     "title": "Мечети",
+     "version": 1,
+     "release": 124,
+     "file_id": "95b8f643-52fa-4865-87f9-0a9da01e4da5",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=95b8f643-52fa-4865-87f9-0a9da01e4da5",
+     "sha256": "253b819d354964a2113939c561786182fe4e2cf1f89d13ec554fdc06e0152c03",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2267,
+     "title": "Монастыри",
+     "version": 1,
+     "release": 119,
+     "file_id": "864dd9e8-91bc-4d4e-b6ed-b87d24818afe",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=864dd9e8-91bc-4d4e-b6ed-b87d24818afe",
+     "sha256": "6702924dbb90d4a7a0622ca51d34a7f3ba11c4f5e504a715b33d77ca554edc1f",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2268,
+     "title": "Синагоги",
+     "version": 1,
+     "release": 118,
+     "file_id": "aeeda9b4-d929-4f01-a98c-80e099e50c6c",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=aeeda9b4-d929-4f01-a98c-80e099e50c6c",
+     "sha256": "756bd7aa23d515c20dd062e2dc41a5fa46f02971c0f205cef69fe7a9443e6752",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2317,
+     "title": "Перечень дорожных специализированных предприятий и организаций, осуществляющих содержание улично-дорожной сети",
+     "version": 3,
+     "release": 44,
+     "file_id": "9231fdcd-5a22-49b6-a4f9-ddc0ebf42788",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9231fdcd-5a22-49b6-a4f9-ddc0ebf42788",
+     "sha256": "5c1daefacbf6628f65f9914e93ab6ca10dfb1ea4df99df43046dfa41054e2c83",
+     "pairs": 138
+    },
+    {
+     "dataset_id": 2343,
+     "title": "Перечень классифицированных средств размещения",
+     "version": 3,
+     "release": 1,
+     "file_id": "4753ee16-b7b7-4de8-815a-786702315846",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=4753ee16-b7b7-4de8-815a-786702315846",
+     "sha256": "f1d607221fa3f929d2cd2acb47572450483654a1c8d343011da3fed980cd5aa3",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2346,
+     "title": "Образовательные учреждения Департамента здравоохранения",
+     "version": 2,
+     "release": 114,
+     "file_id": "44b3ea29-64cf-4519-a4d8-1c7bd711d506",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=44b3ea29-64cf-4519-a4d8-1c7bd711d506",
+     "sha256": "fa715e71eb82b4e88d0300a73fc0014d0a4ea0a61c1ca34c65571b51b63c7f9d",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2347,
+     "title": "Бюро судебно-медицинской экспертизы",
+     "version": 2,
+     "release": 91,
+     "file_id": "33731329-cf81-4e9b-baec-ebf6b5457900",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=33731329-cf81-4e9b-baec-ebf6b5457900",
+     "sha256": "fb9d3749081c1519b3c515ebfb2d37fd015ccccd0edccf20d96f5b5eae39310e",
+     "pairs": 4
+    },
+    {
+     "dataset_id": 2348,
+     "title": "Кабинеты анонимного обследования на ВИЧ (СПИД)",
+     "version": 2,
+     "release": 102,
+     "file_id": "030cfd17-2dbc-47c4-adb7-0c70479c5e7e",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=030cfd17-2dbc-47c4-adb7-0c70479c5e7e",
+     "sha256": "0940785b2ca1f26748ea72ccf2191e8974a3167afd0d3660ea720d31889a79fb",
+     "pairs": 4
+    },
+    {
+     "dataset_id": 2349,
+     "title": "Патологоанатомические отделения (морги)",
+     "version": 2,
+     "release": 102,
+     "file_id": "1b264b6d-0324-4bf7-8c19-00800ae41154",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=1b264b6d-0324-4bf7-8c19-00800ae41154",
+     "sha256": "3afff002d3ee57393c1ec32772f8ffaedc1035437b62c4a60cc0ebab8609aa86",
+     "pairs": 54
+    },
+    {
+     "dataset_id": 2350,
+     "title": "Онкологические центры",
+     "version": 2,
+     "release": 257,
+     "file_id": "fa7d2c3d-4375-42b2-9748-191ebbcdf475",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=fa7d2c3d-4375-42b2-9748-191ebbcdf475",
+     "sha256": "c9ad7c232ff31601d3c8ebf1f34db8bc6c418d71725b9971c0bbf83c69db96b0",
+     "pairs": 40
+    },
+    {
+     "dataset_id": 2351,
+     "title": "Центры вакцинации",
+     "version": 2,
+     "release": 91,
+     "file_id": "f7743f4c-3d02-4230-9a5b-aeebfd9d31f7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f7743f4c-3d02-4230-9a5b-aeebfd9d31f7",
+     "sha256": "d1b2bb98dada81616017c2e03e26bd16c9cc981ab079498fa6dac2ae57bdda77",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 2352,
+     "title": "Центры профилактики и борьбы с ВИЧ (СПИД)",
+     "version": 3,
+     "release": 31,
+     "file_id": "04004ead-0c64-4fb8-a8d8-a741874a2c68",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=04004ead-0c64-4fb8-a8d8-a741874a2c68",
+     "sha256": "7cf2ae38c7c6a2ea05805454e0a601e710db6ad64c492ac997757b6c08e2ee4d",
+     "pairs": 3
+    },
+    {
+     "dataset_id": 2356,
+     "title": "Кабинеты иммунопрофилактики",
+     "version": 1,
+     "release": 113,
+     "file_id": "46fcef54-ac58-4fd8-a892-98d53b3385cb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=46fcef54-ac58-4fd8-a892-98d53b3385cb",
+     "sha256": "6cbed390fdb3ef91abcfa293a9a2abb034fb4f3664a0cb1344713768ff8a32cd",
+     "pairs": 21
+    },
+    {
+     "dataset_id": 2357,
+     "title": "Столичные аптеки, реализующие приоритетные городские программы здравоохранения",
+     "version": 4,
+     "release": 61,
+     "file_id": "9a9f9992-a067-454d-a5c7-762da5f07fca",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9a9f9992-a067-454d-a5c7-762da5f07fca",
+     "sha256": "57864f9046b0abacc63389e2c0e93d3a5908f4f6e4ea7bb95df65a8ec7618b4e",
+     "pairs": 101
+    },
+    {
+     "dataset_id": 2383,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих полномочия в области охраны и использования объектов животного мира",
+     "version": 4,
+     "release": 8,
+     "file_id": "78c82642-4a38-464c-884d-95d6578348b6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=78c82642-4a38-464c-884d-95d6578348b6",
+     "sha256": "c7de66165782fdeb2558d9ebf0b1b69b3c0b41e36571ccc6b8a1e55b35face58",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 2401,
+     "title": "Иные учреждения социальной защиты",
+     "version": 2,
+     "release": 2435,
+     "file_id": "16408112-56bc-488b-9fd2-23467e7cbabd",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=16408112-56bc-488b-9fd2-23467e7cbabd",
+     "sha256": "916fb1a00036c7a2ebd313272582b7c4a04b5f051a2dd6964b6a731fd766db08",
+     "pairs": 18
+    },
+    {
+     "dataset_id": 2403,
+     "title": "Перечень аккредитованных организаций, осуществляющих классификацию объектов туристской индустрии, включающих гостиницы и иные средства размещения, горнолыжные трассы, пляжи",
+     "version": 1,
+     "release": 77,
+     "file_id": "9083c71a-40c1-453b-9893-db0878adf9eb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9083c71a-40c1-453b-9893-db0878adf9eb",
+     "sha256": "381433a6476e36f5721e2fbe9255bff97289e053b5ee74ebb6a8465e1626817f",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 2404,
+     "title": "Данные о национальных и межнациональных общественных объединениях, в том числе национально-культурных автономиях",
+     "version": 1,
+     "release": 117,
+     "file_id": "f45666d6-595b-4747-9f63-629815453cbc",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f45666d6-595b-4747-9f63-629815453cbc",
+     "sha256": "94e195fa8b196c9cbc10720d18d5d85104f0126720b268cb50ce4fca96f0a97b",
+     "pairs": 29
+    },
+    {
+     "dataset_id": 2423,
+     "title": "Перечень компаний, осуществляющих деятельность по обращению с отходами",
+     "version": 2,
+     "release": 144,
+     "file_id": "3c176342-4a34-47e0-85a2-98f52196a08d",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3c176342-4a34-47e0-85a2-98f52196a08d",
+     "sha256": "b3fdff609c7b95435f7ea7e989c0b28101226714fef58880c507670a28c67357",
+     "pairs": 5
+    },
+    {
+     "dataset_id": 2426,
+     "title": "Наименования органов исполнительной власти субъектов Российской Федерации, осуществляющих полномочия в области экологической экспертизы",
+     "version": 3,
+     "release": 9,
+     "file_id": "3a92905e-b821-493f-b241-a59a0c9cf5b1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3a92905e-b821-493f-b241-a59a0c9cf5b1",
+     "sha256": "b37f8140d21486068e1c19fba7c69ff62d678cc2ec071e605b6df26e2ef904ed",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 2459,
+     "title": "Пункты приема отработанных энергосберегающих ламп",
+     "version": 2,
+     "release": 56,
+     "file_id": "8f245e23-4eef-4760-88ac-b95011db4344",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=8f245e23-4eef-4760-88ac-b95011db4344",
+     "sha256": "6b13b1bd824bed46e1b6d7e1c5f7a7cc82e516d59e26e32aea2f9f94d385da31",
+     "pairs": 1431
+    },
+    {
+     "dataset_id": 2624,
+     "title": "Религиозные объекты Русской православной церкви",
+     "version": 1,
+     "release": 122,
+     "file_id": "6b9bb4b0-5fd5-40d8-9594-c7e907ff00c5",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=6b9bb4b0-5fd5-40d8-9594-c7e907ff00c5",
+     "sha256": "b5f3a8752820875b899f20a439d212a1bfb183601ce436c4cc76e9953a170453",
+     "pairs": 687
+    },
+    {
+     "dataset_id": 2681,
+     "title": "Перечень управляющих компаний и товариществ собственников жилья, осуществляющих свою деятельность на территории города Москвы",
+     "version": 2,
+     "release": 1209,
+     "file_id": "1185e425-7e63-4675-bdaa-0a03d67620b0",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=1185e425-7e63-4675-bdaa-0a03d67620b0",
+     "sha256": "f29884577fc767e40e0be66db989c08551b8a157c055edd70c9b2d072edc17c2",
+     "pairs": 2921
+    },
+    {
+     "dataset_id": 2725,
+     "title": "Центры тестирования в рамках реализации программы «Помощь родителям в выборе видов спорта для детей»",
+     "version": 1,
+     "release": 102,
+     "file_id": "f6ee372b-fcae-46e9-b577-09702b9ae045",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=f6ee372b-fcae-46e9-b577-09702b9ae045",
+     "sha256": "4e5b2760da366feb9c279396dc0ed3bffbc5e3a30096bf0d9d0d38c63aa49528",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 2983,
+     "title": "Реестр организаций, осуществляющих деятельность по перемещению транспортных средств на специализированную стоянку",
+     "version": 1,
+     "release": 45,
+     "file_id": "77f102c0-2b9d-43e3-81d1-c18c081a0d73",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=77f102c0-2b9d-43e3-81d1-c18c081a0d73",
+     "sha256": "95684ace1a199da0db757ab04b9622aa6bee4fc73b98b70ac0e389ac712bb90e",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 3015,
+     "title": "Причалы",
+     "version": 1,
+     "release": 101,
+     "file_id": "c8ba7353-56c9-41b9-900c-45b14ede63dc",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=c8ba7353-56c9-41b9-900c-45b14ede63dc",
+     "sha256": "81491211788f83a51ec06b9ace6bd157f8504e410775c4c1283b96981c7155d3",
+     "pairs": 44
+    },
+    {
+     "dataset_id": 3042,
+     "title": "Государственные заказчики города Москвы",
+     "version": 2,
+     "release": 1198,
+     "file_id": "b4849f83-61c0-498a-8987-15bb7769ef8a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=b4849f83-61c0-498a-8987-15bb7769ef8a",
+     "sha256": "63366391bd0d5e91ef1dac4953ef9570c81d49bc7350df7c720fa22e6b3584c0",
+     "pairs": 2513
+    },
+    {
+     "dataset_id": 3082,
+     "title": "Аварийные службы по ремонту водопровода, канализации, освещения и отопления в многоквартирных домах",
+     "version": 1,
+     "release": 7,
+     "file_id": "d945797e-2bcb-4c1c-b494-3366518b2c93",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=d945797e-2bcb-4c1c-b494-3366518b2c93",
+     "sha256": "9f101159757d1d220cfb7139e14c5446ab5b6a58a632cfee5e9b6dbe42359d32",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 3101,
+     "title": "Интерактивная карта учреждений культуры города Москвы",
+     "version": 1,
+     "release": 765,
+     "file_id": "e0447a93-f657-41af-bbbc-88c534959391",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e0447a93-f657-41af-bbbc-88c534959391",
+     "sha256": "5c6b1f6f214815abc321891e53acd08bbc1c15261ce929cde6a477e9a40f42db",
+     "pairs": 2405
+    },
+    {
+     "dataset_id": 3102,
+     "title": "Реестр лицензий на осуществление предпринимательской деятельности по управлению многоквартирными домами города Москвы",
+     "version": 1,
+     "release": 143,
+     "file_id": "8c986d40-a4e7-48e9-aa3f-f4f930b7c869",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=8c986d40-a4e7-48e9-aa3f-f4f930b7c869",
+     "sha256": "7789a2cfb845567a9e9b59e7165654d0b5d475201564e43dd42d365b97dc817f",
+     "pairs": 1682
+    },
+    {
+     "dataset_id": 3142,
+     "title": "Организации дополнительного образования ДОНМ",
+     "version": 1,
+     "release": 123,
+     "file_id": "774ae0dd-d100-47bb-8f46-e4efa18b80e9",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=774ae0dd-d100-47bb-8f46-e4efa18b80e9",
+     "sha256": "f9402f4cbb03ef62fae8e7af77ece69bbe8e9bf3330a28707781e26bc1312f7d",
+     "pairs": 24
+    },
+    {
+     "dataset_id": 3249,
+     "title": "Подведомственные организации Департамента внешнеэкономических и международных связей города Москвы",
+     "version": 1,
+     "release": 64,
+     "file_id": "96366af5-b518-4e62-aa0c-1921436c3524",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=96366af5-b518-4e62-aa0c-1921436c3524",
+     "sha256": "271d824af7f17eb3f23c96130e7b44c0f44beca5f26153c42e3309b60ef9bb7b",
+     "pairs": 3
+    },
+    {
+     "dataset_id": 3301,
+     "title": "Представительства субъектов Российской Федерации в городе Москве",
+     "version": 1,
+     "release": 105,
+     "file_id": "cb576a7c-4939-48d3-9991-0933babc5433",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=cb576a7c-4939-48d3-9991-0933babc5433",
+     "sha256": "0430d737ca3d11fca08f9d54bc784a7079e34af268c8e1b6f35fe2a1d7884d3b",
+     "pairs": 31
+    },
+    {
+     "dataset_id": 3302,
+     "title": "Региональные землячества Российской Федерации в городе Москве",
+     "version": 1,
+     "release": 101,
+     "file_id": "37155a3f-79fd-4e0f-bc3e-26bfefffe78b",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=37155a3f-79fd-4e0f-bc3e-26bfefffe78b",
+     "sha256": "5a4efbafe02c4cf0264ab22cd59b4d770a86972b8be3e9e9dd0fa07c091bb5ab",
+     "pairs": 54
+    },
+    {
+     "dataset_id": 3304,
+     "title": "Стационарные торговые объекты",
+     "version": 2,
+     "release": 39,
+     "file_id": "a77780eb-529d-4ca7-84e6-b27f90b35f12",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=a77780eb-529d-4ca7-84e6-b27f90b35f12",
+     "sha256": "4e151a1f2e9c10e48aadf7f365a4347b09d20869a7d8b5623424b1ebf642852c",
+     "pairs": 15928
+    },
+    {
+     "dataset_id": 3305,
+     "title": "Адреса центров обслуживания клиентов для подачи заявок на технологическое присоединение к электрическим сетям",
+     "version": 1,
+     "release": 68,
+     "file_id": "5b6421ee-7c99-4c3a-ac81-0abe4d6f14f0",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=5b6421ee-7c99-4c3a-ac81-0abe4d6f14f0",
+     "sha256": "55e4d70f3b8de972db9f71ff3b1459e1646e8b0805d6eff8311fc298a701c4e7",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 3306,
+     "title": "Контактные данные горячих линий городских энергетических инженерных служб",
+     "version": 1,
+     "release": 72,
+     "file_id": "7e125741-51c8-4268-ad05-f9632ed0d338",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7e125741-51c8-4268-ad05-f9632ed0d338",
+     "sha256": "7104785ea6cae8eaab416cb6c768da343d00f9dd7239370ba5ac0efb0f455ae0",
+     "pairs": 10
+    },
+    {
+     "dataset_id": 3326,
+     "title": "Организации, осуществляющие образовательную деятельность на территории города Москвы, обучающимся в которых предоставляется право на бесплатное оформление социальной карты студента/ординатора/аспиранта/ассистента-стажера",
+     "version": 2,
+     "release": 54,
+     "file_id": "e47b4265-6592-45ef-8434-20811cb2c410",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e47b4265-6592-45ef-8434-20811cb2c410",
+     "sha256": "749bbdcb4cc6687d20feee0e6eafa76c9e3b7b11302ebeb7a79e32403c1e9eff",
+     "pairs": 531
+    },
+    {
+     "dataset_id": 3327,
+     "title": "Организации, осуществляющие образовательную деятельность за пределами территории города Москвы, обучающимся в которых и имеющим место жительства в городе Москве предоставляется право на бесплатное оформление социальной карты студента/ординатора/аспиранта/ассистента-стажера",
+     "version": 2,
+     "release": 53,
+     "file_id": "e2a50ca4-0b1b-4b8d-a28f-e2d534dd864a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e2a50ca4-0b1b-4b8d-a28f-e2d534dd864a",
+     "sha256": "61ab1a3b750d46ac79650010a7f8eb74ffea1622443b2d1e862c37b419066e7a",
+     "pairs": 72
+    },
+    {
+     "dataset_id": 3361,
+     "title": "Реестр Центральных городских учреждений, подведомственных Департаменту образования и науки города Москвы, с указанием направлений деятельности",
+     "version": 1,
+     "release": 37,
+     "file_id": "876ad85f-a3b3-4214-8e04-f2e043f34fa5",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=876ad85f-a3b3-4214-8e04-f2e043f34fa5",
+     "sha256": "19bce69caa2d99948fe92b0edbef19945b908d69ecb8d5064e4c1ebdca5cec14",
+     "pairs": 12
+    },
+    {
+     "dataset_id": 3401,
+     "title": "Паллиативная медицинская помощь в стационарных условиях",
+     "version": 1,
+     "release": 53,
+     "file_id": "89c24cc2-39c0-4669-ba36-510e85a70759",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=89c24cc2-39c0-4669-ba36-510e85a70759",
+     "sha256": "d880b3502ce3eee2e451035b45d14927f9d6392f8031e58696703813b1c244ab",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 60641,
+     "title": "Транспортные предприятия, обслуживающие маршруты наземного городского пассажирского транспорта города Москвы",
+     "version": 3,
+     "release": 23,
+     "file_id": "9ad60660-c413-4b92-ac45-e04051dff226",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9ad60660-c413-4b92-ac45-e04051dff226",
+     "sha256": "ff5d25ff31dbafa18955fd184545078c1a998eaaa48531e9d24fe97e57526b3c",
+     "pairs": 11
+    },
+    {
+     "dataset_id": 60781,
+     "title": "Пункты приема трупов домашних животных",
+     "version": 1,
+     "release": 54,
+     "file_id": "da79531a-7e73-47b4-946b-eeed236300b1",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=da79531a-7e73-47b4-946b-eeed236300b1",
+     "sha256": "0ea1d000ae32fa0185f934d71b09febd6556d76619dea2fc13a3217f37981866",
+     "pairs": 23
+    },
+    {
+     "dataset_id": 60782,
+     "title": "Центры бесплатной вакцинации животных против бешенства",
+     "version": 1,
+     "release": 63,
+     "file_id": "3286841a-4f2c-403e-a857-be19317e9474",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=3286841a-4f2c-403e-a857-be19317e9474",
+     "sha256": "89e429b99e3f2ecbff846d5a307cd1595629f103c5dd5570da676c32991c57d7",
+     "pairs": 25
+    },
+    {
+     "dataset_id": 60784,
+     "title": "Подведомственные организации Департамента средств массовой информации и рекламы города Москвы",
+     "version": 1,
+     "release": 99,
+     "file_id": "e6d51ae8-c78b-4309-a1f2-ac92c171b491",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e6d51ae8-c78b-4309-a1f2-ac92c171b491",
+     "sha256": "c8ffb0cd96c244694c8ff5392446d9c20376049f1f9de167d40dd93321f3e46f",
+     "pairs": 9
+    },
+    {
+     "dataset_id": 60821,
+     "title": "Реестр организаций, имеющих лицензии и осуществляющих на территории города Москвы деятельность по заготовке, хранению, переработке и реализации лома черных металлов, цветных металлов",
+     "version": 2,
+     "release": 36,
+     "file_id": "e38e9bb0-ed44-4371-bdef-8991e97fd0fc",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=e38e9bb0-ed44-4371-bdef-8991e97fd0fc",
+     "sha256": "6bc0f8d2c55b8fa12ccb47daff892cecbf9331585b5fd02ae0a035c6c4fa37e1",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 60841,
+     "title": "Государственные ведомства и предоставляемые ими услуги, расположенные на территории Государственного бюджетного учреждения города Москвы «Многофункциональный миграционный центр»",
+     "version": 1,
+     "release": 87,
+     "file_id": "c2c7a6f7-3758-4b78-ba4b-e42436f77c19",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=c2c7a6f7-3758-4b78-ba4b-e42436f77c19",
+     "sha256": "5eff35d6d1dab89e15bf468bfd52c59d700a2a6fd1369a9c81aa3ba161f6353d",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 60943,
+     "title": "Пункты регистрации домашних животных",
+     "version": 1,
+     "release": 59,
+     "file_id": "27a83088-a41b-424a-9e6c-31ca271e6c09",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=27a83088-a41b-424a-9e6c-31ca271e6c09",
+     "sha256": "d0fc00c0880137dccfc707533730bd4f529c9ed7fafdabd10913cc4a2857fb22",
+     "pairs": 25
+    },
+    {
+     "dataset_id": 61081,
+     "title": "Информация о пунктах выдачи разрешений на получение задержанных транспортных средств",
+     "version": 1,
+     "release": 32,
+     "file_id": "32a606e4-dd8c-4f4f-a62b-37fef83fdbac",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=32a606e4-dd8c-4f4f-a62b-37fef83fdbac",
+     "sha256": "a2253f3474b2963bccd0401e0a5233a74487fb217e73398cc48707958589bb35",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 61105,
+     "title": "Сведения об Административных комиссиях по делам об административных правонарушениях, действующих в городе Москве",
+     "version": 1,
+     "release": 10,
+     "file_id": "7a347ca0-a566-4475-85bf-071b46e8e9e7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=7a347ca0-a566-4475-85bf-071b46e8e9e7",
+     "sha256": "7f2e26f26e04e184dbb3400e61f09e5b4e9357efe7f99028652667678bed1ec6",
+     "pairs": 155
+    },
+    {
+     "dataset_id": 61261,
+     "title": "Пункты по проведению осмотра животных, нанёсших покусы людям и животным",
+     "version": 1,
+     "release": 121,
+     "file_id": "37cd5404-862f-43b5-847f-3771819e25d6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=37cd5404-862f-43b5-847f-3771819e25d6",
+     "sha256": "b9a4b64bd445334ef8cd384ef2ad922ff363ff2c8246bf50ee5745895aa37a99",
+     "pairs": 24
+    },
+    {
+     "dataset_id": 61343,
+     "title": "План работы Комитета общественных связей города Москвы на полугодие",
+     "version": 1,
+     "release": 14,
+     "file_id": "0dc103cc-b9ba-4390-9a87-9363de3458eb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=0dc103cc-b9ba-4390-9a87-9363de3458eb",
+     "sha256": "9fdb77e66bd879a14ac98e3c49efb772522e7bf13d5c3dc5c1a7c0b3a4094087",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 61345,
+     "title": "Подведомственные учреждения Комитета общественных связей города Москвы",
+     "version": 1,
+     "release": 73,
+     "file_id": "20e94cc4-f37b-4c6f-9665-eccf5bd4306a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=20e94cc4-f37b-4c6f-9665-eccf5bd4306a",
+     "sha256": "b2f4fe456bea4e01e15f1ab8a15d574cd35c873b4d2d245b4929f67bd669f539",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 61348,
+     "title": "Ресурсные центры некоммерческих организаций Комитета общественных связей города Москвы",
+     "version": 1,
+     "release": 74,
+     "file_id": "bcbe39d2-7ed2-4534-9844-b27189232efd",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=bcbe39d2-7ed2-4534-9844-b27189232efd",
+     "sha256": "056899eea2ef72d6ee993c704af2c5a11f321db1097c07fcd08c97c53f705cb8",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 61350,
+     "title": "Ветеринарная помощь на дому",
+     "version": 2,
+     "release": 31,
+     "file_id": "4d122c0c-d08d-426f-9af6-9ef363a4bd17",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=4d122c0c-d08d-426f-9af6-9ef363a4bd17",
+     "sha256": "1cd7c5d11f1b4e92d1fb9f6f9d1d75e07f18229aba354d9f1a9237516951ce6b",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 61601,
+     "title": "Реестр сведений об управлениях градостроительного регулирования города Москвы",
+     "version": 1,
+     "release": 88,
+     "file_id": "636bd782-96ee-409c-9431-02d675858882",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=636bd782-96ee-409c-9431-02d675858882",
+     "sha256": "8f89c09baa82a17d219c7724a9770a53ac741a97697bc0f2ade11497a2ea305b",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 61604,
+     "title": "Реестр сведений о подведомственных организациях Комитета по архитектуре и градостроительству города Москвы",
+     "version": 1,
+     "release": 73,
+     "file_id": "45f92cf7-62c7-4fa3-8b4f-decaad21e202",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=45f92cf7-62c7-4fa3-8b4f-decaad21e202",
+     "sha256": "9af1637a7aff1549f368ae31710e2094aa6f08b3c30c467f485b8495bcae2052",
+     "pairs": 3
+    },
+    {
+     "dataset_id": 61745,
+     "title": "Управы районов города Москвы",
+     "version": 1,
+     "release": 615,
+     "file_id": "5b7618c6-5b34-4908-aa1e-d623dac4b055",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=5b7618c6-5b34-4908-aa1e-d623dac4b055",
+     "sha256": "5468d88c055ce6d3b90d80ffff5e9d02eab9075dea035a4d945cd402c3f575a5",
+     "pairs": 146
+    },
+    {
+     "dataset_id": 61746,
+     "title": "Исполнительно-распорядительные органы внутригородских муниципальных образований в городе Москве",
+     "version": 2,
+     "release": 23,
+     "file_id": "6e9b3c04-9e56-425c-9627-be7d8d384060",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=6e9b3c04-9e56-425c-9627-be7d8d384060",
+     "sha256": "d305d29846f06752240f3540770de90f042acd99b1cebc1c907349379a98724c",
+     "pairs": 137
+    },
+    {
+     "dataset_id": 61861,
+     "title": "Коворкинги, осуществляющие деятельность при поддержке города Москвы",
+     "version": 1,
+     "release": 20,
+     "file_id": "4cca3851-ea91-4dd3-9573-5828d12f7f0c",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=4cca3851-ea91-4dd3-9573-5828d12f7f0c",
+     "sha256": "5b835bc1c2a5d4548d6b70aabbcaea97113d440b9e8a1404d2fd33b5a7ff6fb6",
+     "pairs": 6
+    },
+    {
+     "dataset_id": 62201,
+     "title": "Железнодорожные вокзалы Москвы",
+     "version": 2,
+     "release": 25,
+     "file_id": "ae9ecc69-fc68-4921-8920-d992ae4a67cc",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=ae9ecc69-fc68-4921-8920-d992ae4a67cc",
+     "sha256": "4f1ba17eab7a044bc0a05012111811e94e69b794541708f0d89ba5d84eddc6cc",
+     "pairs": 10
+    },
+    {
+     "dataset_id": 62421,
+     "title": "Московский реестр участников и неучастников бюджетного процесса",
+     "version": 3,
+     "release": 958,
+     "file_id": "76a13106-0587-4949-bb48-8d7654abbe18",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=76a13106-0587-4949-bb48-8d7654abbe18",
+     "sha256": "26828ee0bf177a132bb4c6d42dcb5b1f16424ff8a33023e2a2fc1e97030789f5",
+     "pairs": 9842
+    },
+    {
+     "dataset_id": 62503,
+     "title": "Реабилитационные и Реабилитационно-образовательные центры",
+     "version": 1,
+     "release": 108,
+     "file_id": "20e939e0-a368-4428-9583-097a4429138a",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=20e939e0-a368-4428-9583-097a4429138a",
+     "sha256": "9c89eb5aee957d518e79702359947fc589b5fb5c2b49ca592bb9b4710b014497",
+     "pairs": 27
+    },
+    {
+     "dataset_id": 63022,
+     "title": "Сведения о Государственном бюджетном учреждении города Москвы «Московский дом национальностей»",
+     "version": 1,
+     "release": 43,
+     "file_id": "6819a07d-b0e7-4369-b5e5-f074f9654ea4",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=6819a07d-b0e7-4369-b5e5-f074f9654ea4",
+     "sha256": "7aa523fabe44c97c23468b664a6d7dcf1f8c7b16b7f899f32516f68f0fad4209",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 63024,
+     "title": "Сведения о Московском окружном казачьем обществе войскового казачьего общества «Центральное казачье войско»",
+     "version": 1,
+     "release": 41,
+     "file_id": "00ac0c76-6f12-4875-a8f9-bd50d48138cd",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=00ac0c76-6f12-4875-a8f9-bd50d48138cd",
+     "sha256": "dec428cc1c3a3085e69e2575e6ea9770f01713ecc3711b0ab131c38ac0b8cf6a",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 63028,
+     "title": "Перечень инновационных территориальных кластеров",
+     "version": 1,
+     "release": 11,
+     "file_id": "958cf987-2217-4473-b8d8-d86bc0e3b889",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=958cf987-2217-4473-b8d8-d86bc0e3b889",
+     "sha256": "995e3d13e34edc7c59c1090808831e46f94420d965282b4b66f8d045dbcec929",
+     "pairs": 0
+    },
+    {
+     "dataset_id": 63281,
+     "title": "Зоогостиницы",
+     "version": 1,
+     "release": 15,
+     "file_id": "6567205e-db6a-4853-8577-8b86c07f7254",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=6567205e-db6a-4853-8577-8b86c07f7254",
+     "sha256": "9dcfed1c6d7e324895df58e9738fb822e599e32423e05cdaaba71b2e874297a5",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 64025,
+     "title": "Круглосуточный стационар для животных",
+     "version": 2,
+     "release": 8,
+     "file_id": "8ff07ee8-e40c-41ac-9278-0a2171d193bb",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=8ff07ee8-e40c-41ac-9278-0a2171d193bb",
+     "sha256": "2e347938925906ee92d92dd40d6697124582f69740511b210e12f1173837d51a",
+     "pairs": 2
+    },
+    {
+     "dataset_id": 64031,
+     "title": "Реестр производителей строительной продукции",
+     "version": 3,
+     "release": 8,
+     "file_id": "822a3b5a-e5ca-473e-b0af-d4b12d42c134",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=822a3b5a-e5ca-473e-b0af-d4b12d42c134",
+     "sha256": "33d81b4ecfad39a0cea66e6fe434f8abdc8d92dd787273cb1e9e5c29b3a0ff40",
+     "pairs": 521
+    },
+    {
+     "dataset_id": 64065,
+     "title": "Пункты сбора вторичного сырья",
+     "version": 2,
+     "release": 44,
+     "file_id": "94f7683c-5750-4b91-823c-14c1b3dc4504",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=94f7683c-5750-4b91-823c-14c1b3dc4504",
+     "sha256": "b3f617202f993c6f1893eef13024d2fae8ddec7222f902655baf21bd5da674b8",
+     "pairs": 1305
+    },
+    {
+     "dataset_id": 64072,
+     "title": "Служба занятости населения",
+     "version": 1,
+     "release": 19,
+     "file_id": "0e3dc045-6439-4e57-a297-cdba993d08c7",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=0e3dc045-6439-4e57-a297-cdba993d08c7",
+     "sha256": "f1f49b1d3d196fc9012625a6201af3c8bd58eb1353cf49ca5dc82f48667120c6",
+     "pairs": 32
+    },
+    {
+     "dataset_id": 64073,
+     "title": "Центры московского долголетия",
+     "version": 1,
+     "release": 28,
+     "file_id": "9aca4551-50e7-4c09-9530-1f232aedb5f0",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=9aca4551-50e7-4c09-9530-1f232aedb5f0",
+     "sha256": "f213df05d920ea51705147b006d54c14545185a4c199fca0c2b00f8238db8a50",
+     "pairs": 148
+    },
+    {
+     "dataset_id": 64074,
+     "title": "Городская социальная инспекция",
+     "version": 1,
+     "release": 13,
+     "file_id": "294401e7-9aa3-4c5a-a30e-43938397f8c6",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=294401e7-9aa3-4c5a-a30e-43938397f8c6",
+     "sha256": "cb409c3cea4e9f591edfd04f3aa82418da2b09662cc9af1a4bb856b17195b324",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 64075,
+     "title": "Мой социальный помощник",
+     "version": 1,
+     "release": 14,
+     "file_id": "fa7da433-3c8c-4a87-889b-7e6fd9796b27",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=fa7da433-3c8c-4a87-889b-7e6fd9796b27",
+     "sha256": "7ea5a3903c563b805d59cddba727cce2e2f18115fc4364bd4cce9939353ed061",
+     "pairs": 1
+    },
+    {
+     "dataset_id": 64076,
+     "title": "Единый центр поддержки",
+     "version": 1,
+     "release": 13,
+     "file_id": "69a09462-bb39-4f42-8de7-63dc0f17fc09",
+     "url": "https://data.mos.ru/api/v2/odata/MEDIA/getFile?id=69a09462-bb39-4f42-8de7-63dc0f17fc09",
+     "sha256": "798f38a0d5038f8a10bc6ff08cd27c9e667f352e6176e6f3700cf88129b259f9",
+     "pairs": 1
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "актуальные релизы опубликованных наборов с полями телефонов на 18.12.2026",
+   "evidence_url_template": "https://data.mos.ru/datasets/{}",
+   "record_date_meaning": null,
+   "license": "CC BY 4.0 (условие портала data.mos.ru). Источник: Портал открытых данных Правительства Москвы, https://data.mos.ru.",
+   "caveat": "Взяты опубликованные (не архивные) наборы с телефонами организаций: поликлиники и больницы, школы, МФЦ, управы, управляющие компании, аварийные службы, учреждения культуры и спорта, торговля и услуги и др. Не взяты справочники персоналий, депутаты, реестр тренеров, закупки. Записи индивидуальных предпринимателей и мобильные номера в наборах торговли, общепита и бытовых услуг отброшены. Телефоны без кода города не восстанавливались.",
+   "status": "ok",
+   "layer_file": "phonedb/N11.bin",
+   "layer_bytes": 2693095,
+   "layer_sha256": "0d69e088fe57b121e55294976d920def60b87612ce376796f90c7fdda36412b6",
+   "counts": {
+    "numbers": 34872,
+    "number_name_pairs": 42454,
+    "raw_records": 71220,
+    "exact_duplicates_dropped": 8591,
+    "shared_numbers_collapsed": 715,
+    "strings": 31930,
+    "source_stats": {
+     "rows": 148690,
+     "pairs": 71220,
+     "unparsed_fragments": 39515,
+     "no_name": 2773,
+     "commerce_mobile_skipped": 40795,
+     "skipped_individual_entrepreneur": 39
+    }
+   }
+  },
+  {
+   "id": "N12",
+   "title": "Справочные номера с официальных сайтов",
+   "kind": "NAME",
+   "upstream": "official-sites",
+   "independence_group": "официальные сайты",
+   "role": "горячие линии и справочные ведомств и крупных служб",
+   "urls": [
+    "https://www.cbr.ru/contacts/",
+    "https://www.nalog.gov.ru/rn77/about_fts/contacts/",
+    "https://rkn.gov.ru/contacts/",
+    "https://minzdrav.gov.ru/",
+    "https://мвд.рф/contacts",
+    "https://www.mos-gaz.ru/",
+    "https://www.mosvodokanal.ru/",
+    "https://moscow.megafon.ru/help/",
+    "https://msk.t2.ru/help"
+   ],
+   "files": [
+    {
+     "url": "https://www.cbr.ru/contacts/",
+     "sha256": "371337bd5a4d5b658ec13685b7709839fe49a17c68d9ff796e17e050a9d2f4ba",
+     "bytes": 51458
+    },
+    {
+     "url": "https://www.nalog.gov.ru/rn77/about_fts/contacts/",
+     "sha256": "275c6ba3060fc53be1537b8b210c1cfca5a89badf5275fd7b9e513719838cba6",
+     "bytes": 85476
+    },
+    {
+     "url": "https://rkn.gov.ru/contacts/",
+     "sha256": "00499242e3ae38ba65ea94bbb2d479fdc8105e01263dd3cd4e28e26da2842746",
+     "bytes": 147743
+    },
+    {
+     "url": "https://minzdrav.gov.ru/",
+     "sha256": "f4697240c17945b5024c5245eaf76e6d6786ed8055cad77d42ed82011e5ae894",
+     "bytes": 128944
+    },
+    {
+     "url": "https://мвд.рф/contacts",
+     "sha256": "b3a4cc515c9db5b80dedbd8ea4ed57f67ac33ffcb0630d94ab3de8451fd784a4",
+     "bytes": 303347
+    },
+    {
+     "url": "https://www.mos-gaz.ru/",
+     "sha256": "4befae647b77d0e397b172081569faea354f25cc1a60fb7535d095cbbdd1fde3",
+     "bytes": 128979
+    },
+    {
+     "url": "https://www.mosvodokanal.ru/",
+     "sha256": "bcbfee1fd220ed7c35acafcbc1825c05398ae674a78e17de46de4ac61b343d75",
+     "bytes": 97452
+    },
+    {
+     "url": "https://moscow.megafon.ru/help/",
+     "sha256": "3cccf7c899fbc5ed9fad44f327841af3b3e1ab2bc9f0c0a31543fcb105859cbb",
+     "bytes": 165802
+    },
+    {
+     "url": "https://msk.t2.ru/help",
+     "sha256": "3489434e26b19d93e2f1e56656316b6281db65036a9c3d558f0460198c41e981",
+     "bytes": 2084223
+    }
+   ],
+   "snapshot_date": "2026-12-18",
+   "downloaded_at": "2026-12-18",
+   "version": "страницы сохранены 18.12.2026",
+   "evidence_url_template": null,
+   "record_date_meaning": null,
+   "license": "Общедоступные сведения с официальных страниц организаций (ч. 3 ст. 7 Федерального закона № 149-ФЗ); каждый номер сверен с сохранённой копией страницы.",
+   "caveat": "Небольшой ручной список. Мошенники часто подменяют номера горячих линий: название здесь не доказывает, что звонит именно эта организация.",
+   "status": "ok",
+   "layer_file": "phonedb/N12.bin",
+   "layer_bytes": 2660,
+   "layer_sha256": "166fb861c1203e2314838766b4510000bad0f197081967feca9589030396e2cf",
+   "counts": {
+    "numbers": 15,
+    "number_name_pairs": 15,
+    "raw_records": 15,
+    "exact_duplicates_dropped": 0,
+    "shared_numbers_collapsed": 0,
+    "strings": 36,
+    "source_stats": {
+     "entries": 15,
+     "verified": 15,
+     "not_found_on_page": []
+    }
+   }
+  }
+ ]
+}

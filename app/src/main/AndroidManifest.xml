@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Сеть: «Имена из Telegram» (tg/, номер уходит лишь на серверы Telegram и только после входа)
+         и обновления с GitHub (update/). Связь с компьютером — в «Сообщениях». -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Установка своих обновлений (PackageInstaller). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Общее signature-разрешение обоих приложений: «Телефон» пишет события звонков в «Сообщения» (app.phoneapps.sms.pcevents). -->
+    <uses-permission android:name="app.phoneapps.calls.permission.NUMBER_INFO" />
+    <!-- Библиотека TDLib просит запись на карту — не нужно, убираем. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!-- Сведения о номерах и звонки с ПК для «Сообщений»: только приложениям с той же подписью.
+         То же разрешение объявлено и в «Сообщениях», поэтому порядок установки не важен. -->
+    <permission android:name="app.phoneapps.calls.permission.NUMBER_INFO" android:protectionLevel="signature" />
+
+    <!-- «Сообщения» (связь с ПК) и мессенджеры: только чтобы знать, установлены ли они, и показать значок. -->
+    <queries>
+        <package android:name="app.phoneapps.sms" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.telegram.messenger.beta" />
+        <package android:name="org.thunderdog.challegram" />
+        <package android:name="com.radolyn.ayugram" />
+        <package android:name="org.zastogram.messenger" />
+        <package android:name="tw.nekomimi.nekogram" />
+        <package android:name="xyz.nextalone.nagram" />
+        <package android:name="org.forkgram.messenger" />
+        <package android:name="org.telegram.plus" />
+        <package android:name="it.octogram.android" />
+        <package android:name="com.exteragram.messenger" />
+        <package android:name="uz.unnarsx.cherrygram" />
+        <package android:name="app.source.getcontact" />
+        <package android:name="com.numbuster.android" />
+        <package android:name="com.truecaller" />
+        <package android:name="com.kaspersky.who_calls" />
+        <package android:name="ru.yandex.searchplugin" />
+    </queries>
+
+    <application
+        tools:replace="android:allowBackup"
+        android:name=".CallsApp"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.Calls"
+        android:supportsRtl="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:enableOnBackInvokedCallback="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".incall.InCallActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="app.phoneapps.calls.incall" />
+
+        <service
+            android:name=".incall.CallService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE"
+            android:foregroundServiceType="phoneCall">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".screen.ScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".screen.MissedCallReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_CALL_LOG_INFO">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".incall.CallActionReceiver" android:exported="false" />
+
+        <!-- «Поделиться» картинкой → выбрать контакт: фото контакта для звонилки (и, по галочке, для контакта телефона). -->
+        <activity
+            android:name=".ui.AvatarImportActivity"
+            android:exported="true"
+            android:label="Фото контакта"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Аватарки из уведомлений WhatsApp: только по переключателю в Настройках; текст сообщений не читается. -->
+        <service
+            android:name=".data.AvatarListener"
+            android:exported="true"
+            android:label="Фото из мессенджеров"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="conversations|alerting|silent" />
+        </service>
+        <provider
+            android:name=".data.NumberInfoProvider"
+            android:authorities="app.phoneapps.calls.numberinfo"
+            android:exported="true"
+            android:readPermission="app.phoneapps.calls.permission.NUMBER_INFO" />
+        <!-- «Позвонить с ПК»: «Сообщения» просят набрать номер (call "call"; только та же подпись). -->
+        <provider
+            android:name=".peer.DialProvider"
+            android:authorities="app.phoneapps.calls.dial"
+            android:exported="true"
+            android:permission="app.phoneapps.calls.permission.NUMBER_INFO" />
+        <service android:name=".update.UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".update.UpdateReceiver" android:exported="false" />
+    </application>
+</manifest>

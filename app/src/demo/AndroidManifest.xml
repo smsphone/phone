@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Только для демо-сборки (buildType demo): снимки экрана на вымышленных данных.
+  Убраны доступ к контактам, журналу звонков, телефонии и сети, роль звонилки, фильтр звонков,
+  фото из уведомлений, провайдеры для «Сообщений»: настоящие данные телефона демо-сборке недоступны,
+  даже если какой-то путь кода их попросит.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="app.phoneapps.calls.permission.NUMBER_INFO" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.CALL_PHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" tools:node="remove" />
+    <permission android:name="app.phoneapps.calls.permission.NUMBER_INFO" tools:node="remove" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Телефон · демо"
+        tools:replace="android:allowBackup,android:label">
+        <activity
+            android:name="app.phoneapps.calls.incall.InCallActivity"
+            android:taskAffinity="app.phoneapps.calls.demo.incall"
+            tools:replace="android:taskAffinity" />
+        <activity android:name="app.phoneapps.calls.ui.AvatarImportActivity" tools:node="remove" />
+        <service android:name="app.phoneapps.calls.incall.CallService" tools:node="remove" />
+        <service android:name="app.phoneapps.calls.screen.ScreeningService" tools:node="remove" />
+        <service android:name="app.phoneapps.calls.data.AvatarListener" tools:node="remove" />
+        <receiver android:name="app.phoneapps.calls.screen.MissedCallReceiver" tools:node="remove" />
+        <provider android:name="app.phoneapps.calls.data.NumberInfoProvider" tools:node="remove" />
+        <provider android:name="app.phoneapps.calls.peer.DialProvider" tools:node="remove" />
+    </application>
+</manifest>

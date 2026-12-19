@@ -1,0 +1,243 @@
+package app.phoneapps.calls
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.telecom.TelecomManager
+import android.widget.Toast
+import kotlinx.coroutines.launch
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.phoneapps.calls.data.AppSettings
+import app.phoneapps.calls.ui.home.ContactsTab
+import app.phoneapps.calls.ui.home.DialSheet
+import app.phoneapps.calls.ui.home.HomeViewModel
+import app.phoneapps.calls.ui.home.NumberSheet
+import app.phoneapps.calls.ui.home.RecentsTab
+import app.phoneapps.calls.ui.home.SettingsScreen
+import app.phoneapps.calls.ui.home.SilentTab
+import app.phoneapps.calls.ui.theme.AppTheme
+
+class MainActivity : ComponentActivity() {
+    companion object {
+        /** Новый контакт с номером: extra "phone", "hidden" — скрытый (только в звонилке). */
+        const val ACTION_ADD_CONTACT = "app.phoneapps.calls.ADD_CONTACT"
+        const val EXTRA_TAB = "open_tab"
+        /** Из уведомления «Доступно обновление»: открыть Настройки → Обновления. */
+        const val EXTRA_UPDATES = "open_updates"
+    }
+    private val dialNumber = mutableStateOf<String?>(null)
+    private val addContact = mutableStateOf<Pair<String, Boolean>?>(null)
+    /** Открыть вкладку (из уведомления о пропущенном — «Недавние»). */
+    private val openTab = mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) handle(intent)
+        setContent {
+            // Настройки — общий StateFlow из AppContainer, а не новая подписка на DataStore в каждом экране.
+            val s by Graph.settingsState.collectAsStateWithLifecycle()
+            AppTheme(s) { Home(s, dialNumber, addContact, openTab) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+    override fun onResume() {
+        super.onResume(); app.phoneapps.calls.update.Updater.uiVisible = true
+    }
+    override fun onPause() { app.phoneapps.calls.update.Updater.uiVisible = false; super.onPause() }
+
+    private fun handle(i: Intent?) {
+        if (i?.action == Intent.ACTION_DIAL || i?.action == Intent.ACTION_VIEW) dialNumber.value = i.data?.schemeSpecificPart.orEmpty()
+        i?.getStringExtra(EXTRA_TAB)?.let { openTab.value = it }
+        if (i?.getBooleanExtra(EXTRA_UPDATES, false) == true) openTab.value = "SETTINGS_UPDATES"
+        if (i?.action == ACTION_ADD_CONTACT) i.getStringExtra("phone")?.takeIf { it.isNotBlank() }?.let { addContact.value = it to i.getBooleanExtra("hidden", false) }
+    }
+}
+
+/** Редактор контакта (пока системный; свой — в работе). */
+fun editContact(ctx: android.content.Context, id: Long) {
+    if (app.phoneapps.calls.BuildConfig.DEMO) { app.phoneapps.calls.demo.DemoMode.toast(ctx); return }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_EDIT, android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id))) }
+}
+
+fun placeCall(ctx: android.content.Context, number: String) {
+    val n = number.trim()
+    if (n.isEmpty()) return
+    // Демо-сборка: звонок не совершается.
+    if (app.phoneapps.calls.BuildConfig.DEMO) { app.phoneapps.calls.demo.DemoMode.toast(ctx); return }
+    runCatching { ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle()) }
+        .onFailure { Toast.makeText(ctx, "Не удалось позвонить: " + (it.message ?: "нет разрешения"), Toast.LENGTH_LONG).show() }
+}
+
+private enum class Tab(val title: String) { RECENT("Недавние"), CONTACTS("Контакты"), SILENT("Тихие") }
+
+private object PermAsk { var asked = false }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: MutableState<Pair<String, Boolean>?>, openTab: MutableState<String?>) {
+    val ctx = LocalContext.current
+    val roles = ctx.getSystemService(RoleManager::class.java)
+    // Демо-сборка ведёт себя как звонилка по умолчанию: без карточки «Сделать звонилкой» и запроса роли.
+    fun dialerRole() = app.phoneapps.calls.BuildConfig.DEMO || roles.isRoleHeld(RoleManager.ROLE_DIALER)
+    var isDialer by remember { mutableStateOf(dialerRole()) }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { isDialer = dialerRole() }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    // null — пользователь ещё не переключал вкладку: открыта та, что выбрана в Настройках («При запуске открывать»).
+    var tabPicked by rememberSaveable { mutableStateOf<Tab?>(null) }
+    val tab = tabPicked ?: runCatching { Tab.valueOf(s.startTab) }.getOrDefault(Tab.RECENT)
+    LaunchedEffect(openTab.value) { openTab.value?.takeIf { it != "SETTINGS_UPDATES" }?.let { t -> runCatching { Tab.valueOf(t) }.getOrNull()?.let { tabPicked = it }; openTab.value = null } }
+    var editId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Новый скрытый контакт: свой редактор, сохранение в хранилище звонилки.
+    var newHidden by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(settings) { settings = false }
+    // Вышли из Настроек — подстраница не должна открыться сама при следующем входе.
+    LaunchedEffect(settings) { if (!settings) app.phoneapps.calls.ui.home.settingsPage.value = null }
+    LaunchedEffect(openTab.value) { if (openTab.value == "SETTINGS_UPDATES") { settings = true; app.phoneapps.calls.ui.home.settingsPage.value = "updates"; openTab.value = null } }
+    // Контакты: поиск и фильтр «Скрытые» — значками в шапке, чтобы при крупном шрифте не занимать полэкрана.
+    var cSearch by rememberSaveable { mutableStateOf(false) }
+    var cQuery by rememberSaveable { mutableStateOf("") }
+    var cOnlyHidden by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(cSearch && !settings) { cSearch = false; cQuery = "" }
+    // Экран Telegram — на весь экран, без шапки «Настройки» над ним.
+    var tgSettings by rememberSaveable { mutableStateOf(false) }
+    if (tgSettings) { androidx.activity.compose.BackHandler { tgSettings = false }; app.phoneapps.calls.tg.TelegramSettingsScreen(onBack = { tgSettings = false }); return }
+    // Списки вкладок и карточка номера живут в HomeViewModel (грузятся в фоне, переживают поворот экрана).
+    val vm: HomeViewModel = viewModel()
+    val detail by vm.detail.collectAsStateWithLifecycle()
+    editId?.let { id -> app.phoneapps.calls.ui.ContactEditor(id, null) { editId = null; vm.refresh() }; return }
+    if (newHidden) { app.phoneapps.calls.ui.ContactEditor(null, null, hidden = true) { newHidden = false; vm.refresh() }; return }
+    addContact.value?.let { (phone, hid) -> app.phoneapps.calls.ui.ContactEditor(null, phone, hidden = hid) { addContact.value = null; vm.refresh() }; return }
+    // Скрытый контакт (id < 0) системный редактор не знает — только свой.
+    val edit: (Long) -> Unit = { id -> if (app.phoneapps.calls.BuildConfig.DEMO || id < 0 || s.contactEditor == 1) editId = id else editContact(ctx, id) }
+    val toast: (String) -> Unit = { m -> Toast.makeText(ctx, m, Toast.LENGTH_LONG).show() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isDialer = dialerRole(); Graph.identify.clearCache(); app.phoneapps.calls.ui.ContactPhotos.clearNumbers(); vm.refresh()
+        val need = arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE).filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        // Спрашиваем один раз за запуск: иначе закрытый диалог возвращает ON_RESUME и спрашивает снова.
+        // Демо-сборка разрешений не спрашивает: данные вымышленные.
+        if (!app.phoneapps.calls.BuildConfig.DEMO && need.isNotEmpty() && !PermAsk.asked) { PermAsk.asked = true; permLauncher.launch(need.toTypedArray()) }
+    }
+
+    Scaffold(
+        topBar = {
+            val contactsBar = !settings && tab == Tab.CONTACTS
+            if (settings && app.phoneapps.calls.ui.home.settingsPage.value != null) Unit // у подстраницы Настроек своя шапка
+            else if (contactsBar && cSearch) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                TopAppBar(
+                    navigationIcon = { IconButton(onClick = { cSearch = false; cQuery = "" }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack, "Закрыть поиск") } },
+                    title = {
+                        androidx.compose.material3.TextField(cQuery, { cQuery = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                            placeholder = { Text("Имя или номер", maxLines = 1) },
+                            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
+                    },
+                    actions = { if (cQuery.isNotEmpty()) IconButton(onClick = { cQuery = "" }) { Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Очистить") } })
+            } else TopAppBar(title = { Text(if (settings) "Настройки" else if (contactsBar && cOnlyHidden) "Скрытые" else "Телефон", maxLines = 1) },
+                navigationIcon = { if (settings) IconButton(onClick = { settings = false }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack, "Назад") } },
+                actions = {
+                    if (contactsBar) {
+                        IconButton(onClick = { cSearch = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.Search, "Поиск") }
+                        androidx.compose.material3.IconToggleButton(cOnlyHidden, { cOnlyHidden = it }) {
+                            Icon(if (cOnlyHidden) androidx.compose.material.icons.Icons.Filled.Lock else androidx.compose.material.icons.Icons.Outlined.Lock,
+                                if (cOnlyHidden) "Показать все контакты" else "Только скрытые контакты")
+                        }
+                        IconButton(onClick = { newHidden = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.PersonAdd, "Новый скрытый контакт") }
+                    }
+                    if (!settings) IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Settings, "Настройки") }
+                })
+        },
+        bottomBar = {
+            if (!settings) NavigationBar {
+                val fresh by vm.newMissed.collectAsStateWithLifecycle()
+                for (t in s.tabs.mapNotNull { id -> Tab.entries.firstOrNull { it.name == id } }) NavigationBarItem(selected = tab == t, onClick = { tabPicked = t }, label = { Text(t.title, maxLines = 1) },
+                    icon = {
+                        val ic = when (t) { Tab.RECENT -> Icons.Outlined.History; Tab.CONTACTS -> Icons.Outlined.Contacts; Tab.SILENT -> Icons.Outlined.NotificationsOff }
+                        // Новые пропущенные — число на значке «Недавних», пока их не посмотрели.
+                        if (t == Tab.RECENT && fresh > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(fresh.toString()) } }) { Icon(ic, "Недавние: новых пропущенных $fresh") }
+                        else Icon(ic, null)
+                    })
+            }
+        },
+        floatingActionButton = { if (!settings) FloatingActionButton(onClick = { dialNumber.value = "" }) { Icon(Icons.Outlined.Dialpad, "Набрать номер") } },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            if (!isDialer) Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Сделать звонилкой по умолчанию", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Тогда приложение показывает звонки, подписывает банки и глушит подозрительные номера без сброса. Вернуть системную звонилку можно в настройках Android.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { roleLauncher.launch(roles.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) { Text("Выбрать") }
+                }
+            }
+            if (settings) SettingsScreen(s, onTelegram = { tgSettings = true }) else when (tab) {
+                Tab.RECENT -> {
+                    val rows by vm.recents.collectAsStateWithLifecycle()
+                    // Новые пропущенные считаются просмотренными, только когда вкладка открыта на экране 2,5 с.
+                    val resumed = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle().value.isAtLeast(Lifecycle.State.RESUMED)
+                    LaunchedEffect(rows, resumed) { if (resumed && rows.any { it.first.isNew }) { kotlinx.coroutines.delay(2_500); vm.markSeen() } }
+                    RecentsTab(rows) { vm.show(it) }
+                }
+                Tab.CONTACTS -> {
+                    val data by vm.contacts.collectAsStateWithLifecycle()
+                    ContactsTab(s, data, cQuery, cOnlyHidden, onOpen = { vm.open(it) }, onEdit = edit)
+                }
+                Tab.SILENT -> {
+                    val (log, hidden) = vm.silent.collectAsStateWithLifecycle().value
+                    SilentTab(log, hidden, onOpen = { vm.open(it) }, onUnhide = { vm.unhide(it) })
+                }
+            }
+        }
+    }
+
+    dialNumber.value?.let { start -> DialSheet(start, onDismiss = { dialNumber.value = null }) }
+    val rulesScope = rememberCoroutineScope()
+    detail?.let { d -> val dk = app.phoneapps.calls.smart.Numbers.key(d.raw); NumberSheet(d, onDismiss = vm::closeDetail,
+        onToggleHidden = {
+            // «Без звука» снимает «всегда со звуком» с этого номера.
+            if (!d.userHidden && dk in s.ringAlways) rulesScope.launch { Graph.settings.update { it.copy(ringAlways = it.ringAlways - dk) } }
+            vm.toggleHidden(d)
+        },
+        always = dk.isNotEmpty() && dk in s.ringAlways,
+        onToggleAlways = {
+            if (dk.isNotEmpty()) {
+                rulesScope.launch { Graph.settings.update { it.copy(ringAlways = if (dk in it.ringAlways) it.ringAlways - dk else it.ringAlways + dk) } }
+                if (dk !in s.ringAlways && d.userHidden) vm.toggleHidden(d)
+                Toast.makeText(ctx, if (dk in s.ringAlways) "Обычный звонок" else "Всегда со звуком: даже на беззвучном и в тихом режиме", Toast.LENGTH_SHORT).show()
+            }
+        },
+        onDeleteFromLog = { vm.deleteFromLog(d.raw) },
+        onEdit = { id -> vm.closeDetail(); edit(id) },
+        onMakeHidden = { id -> vm.makeHidden(id, d.raw, toast) }, onMakeVisible = { id -> vm.makeVisible(id, d.raw, toast) }) }
+}

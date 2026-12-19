@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Только HTTPS: в сеть «Телефон» ходит лишь к GitHub (обновления) и Telegram (TDLib, своё шифрование).
+  Обычный HTTP запрещён; связь с компьютером в домашней сети — в «Сообщениях».
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

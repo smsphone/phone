@@ -32,6 +32,17 @@ object Numbers {
         }
     }
 
+    /**
+     * Служебный код оператора (USSD/MMI: «*21*…#» — переадресация, «#31#» и т. п.), а не номер телефона:
+     * начинается с * или # либо содержит #. Такой код из чужой ссылки набираем только после отдельного подтверждения.
+     */
+    fun isServiceCode(n: String?): Boolean { val t = n.orEmpty().trim(); return t.startsWith('*') || t.startsWith('#') || '#' in t }
+
+    private val CALLABLE = Regex("^\\+?[0-9]{1,15}$")
+
+    /** Номер для звонка без набора («Перезвонить» из уведомления): без пробелов, скобок, точек и дефисов ровно ^\+?[0-9]{1,15}$, иначе null. */
+    fun callable(raw: String?): String? = raw?.replace(Regex("[\\s().\\-]"), "")?.takeIf { CALLABLE.matches(it) }
+
     /** Номер и добавочная часть, которую модем наберёт сам после соединения (с первой , или ;). */
     fun splitPostDial(n: String): Pair<String, String> {
         val cut = n.indexOfFirst { it == ',' || it == ';' }
@@ -70,6 +81,9 @@ data class BankNumber(val bank: String, val role: String, val src: String, val l
 class BankBook(officialJson: String) {
     private val byKey = HashMap<String, BankNumber>()
     private val shorts = ArrayList<Pair<String, String>>() // короткий номер → банк
+    /** Названия банков целиком, без пробелов и дефисов («тбанк», «акбарс»), и их значимые слова («сбер», «втб», «альфа»). */
+    private val bankFull = HashSet<String>()
+    private val bankWords = HashSet<String>()
 
     init {
         val arr = JSONObject(officialJson).getJSONArray("banks")
@@ -82,7 +96,38 @@ class BankBook(officialJson: String) {
             for (s in list("short")) { byKey.putIfAbsent(Numbers.key(s), BankNumber(bank, "короткий номер банка", src, logo)); shorts += s to bank }
             for (p in list("phones")) byKey.putIfAbsent(Numbers.key(p), BankNumber(bank, "горячая линия банка", src, logo))
             for (p in list("callsFrom")) byKey[Numbers.key(p)] = BankNumber(bank, "банк звонит с этого номера", src, logo)
+            addName(bank)
         }
+    }
+
+    private fun addName(bank: String) {
+        fold(bank).filter(Char::isLetterOrDigit).takeIf { it.length >= 3 }?.let { bankFull += it }
+        // «СберБанк» → «Сбер Банк»; от слова отрезается «банк» («Газпромбанк» → «газпром»); общие слова не считаются.
+        for (w in words(bank.replace(Regex("(?<=\\p{Ll})(?=\\p{Lu})"), " "))) {
+            val core = w.removeSuffix("банк").takeIf { it.length >= 3 } ?: w
+            if (core.length >= 3 && core !in GENERIC) bankWords += core
+        }
+    }
+
+    /**
+     * Есть ли в имени, которое задал сам звонящий или чужая база, название банка из справочника (или слово «банк»).
+     * Регистр, «ё», пробелы, дефисы и латинские буквы-двойники («BTБ», «Cбер») не мешают. Короткие названия («втб», «псб»)
+     * считаются только отдельным словом, длинные — и в начале слова («Сбера», «Альфа-Онлайн»).
+     */
+    fun mentionedIn(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        val flat = fold(text).filter(Char::isLetterOrDigit)
+        if ("банк" in flat || bankFull.any { it in flat }) return true
+        return words(text).any { w -> bankWords.any { b -> w == b || (b.length >= 4 && w.startsWith(b)) } }
+    }
+
+    private companion object {
+        /** Слова из названий банков, которые сами по себе банк не означают. */
+        val GENERIC = setOf("банк", "кб", "кредит", "кредитный", "московский", "русский", "стандарт", "санкт", "петербург", "дом", "рф", "ак", "барс")
+        /** Латинские буквы, похожие на русские: подпись «BTБ» должна совпасть с «ВТБ». */
+        private val HOMO = "ABCEHKMOPTXYaceopxyk".zip("АВСЕНКМОРТХУасеорхук").toMap()
+        fun fold(s: String) = buildString { for (ch in s) append(HOMO[ch] ?: ch) }.lowercase().replace('ё', 'е')
+        fun words(s: String) = fold(s).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
     }
 
     fun find(raw: String?): BankNumber? {

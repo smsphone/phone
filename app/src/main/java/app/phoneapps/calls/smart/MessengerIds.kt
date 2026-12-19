@@ -28,6 +28,16 @@ object MessengerIds {
         return d == "g.us" || d == "broadcast" || d == "newsletter"
     }
 
+    /**
+     * Скрытый id собеседника WhatsApp («235463126347885@lid»): номера в нём нет, и он никак не превращается в номер.
+     * По нему видно только, что чат личный и номер придётся искать иначе (по имени контакта).
+     */
+    fun isLidJid(id: String?): Boolean {
+        val t = id?.trim().orEmpty()
+        val at = t.lastIndexOf('@')
+        return at > 0 && t.substring(at + 1).equals("lid", ignoreCase = true) && t.substring(0, at).all { it.isDigit() || it == ':' || it == '.' }
+    }
+
     /** Номер из ссылки «tel:+7 999 000-12-34» (в том числе с %2B вместо «+»). Не tel: или слишком мало цифр — null. */
     fun phoneFromTel(uri: String?): String? {
         val t = uri?.trim().orEmpty()

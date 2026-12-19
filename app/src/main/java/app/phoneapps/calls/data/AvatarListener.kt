@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import android.provider.ContactsContract
 import android.provider.ContactsContract.PhoneLookup
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -34,8 +35,10 @@ import java.util.concurrent.Executors
 /**
  * «Фото из мессенджеров»: когда пишут в WhatsApp, берём из уведомления только аватарку собеседника.
  * Работает, лишь пока включён переключатель в Настройках и дан «Доступ к уведомлениям».
- * Текст сообщений, заголовки и имена не читаются, не пишутся в журнал и не сохраняются:
- * из уведомления берутся только id чата (JID = номер) и картинка, и только для номеров из контактов.
+ * Текст сообщений не читается. Из уведомления берутся id чата (JID = номер) и картинка, и только для номеров из контактов.
+ * Личный чат со скрытым id (…@lid, номера нет): заголовок уведомления (имя из книги контактов, его ставит WhatsApp)
+ * сверяется с именами контактов телефона; фото сохраняется, только если такой контакт ровно один и у него есть номер.
+ * Заголовки и имена нигде не сохраняются и не пишутся в журнал.
  */
 class AvatarListener : NotificationListenerService() {
     companion object {
@@ -99,6 +102,7 @@ class AvatarListener : NotificationListenerService() {
         val wa = pkg in WHATSAPP
         val shortcut = n.shortcutId
         if (wa && MessengerIds.isGroupJid(shortcut)) return
+        if (wa && MessengerIds.isLidJid(shortcut)) { byName(ex, n, shortcut!!); return }
         val (phone, icon) = pick(ex, if (wa) MessengerIds.phoneFromJid(shortcut) else null, wa, n) ?: return
         val key = MessengerIds.avatarKey(phone) ?: return
         val now = System.currentTimeMillis()
@@ -110,16 +114,72 @@ class AvatarListener : NotificationListenerService() {
         val contactId = contactId(phone)
         if (contactId == null && app.phoneapps.calls.data.HiddenContacts.storeOrNull?.find(phone) == null) return
         val bmp = bitmap(icon) ?: return
-        val changed = AvatarStore.save(key, bmp, manual = false)
-        val e = AvatarStore.entry(key) ?: return
-        // Скрытый контакт в книге телефона отсутствует: фото остаётся только в звонилке.
-        if (contactId != null && settings?.photosToContacts == true && !e.manual && (changed || e.sysPhotoId == null) &&
+        store(listOf(key), contactId, bmp)
+    }
+
+    /**
+     * Личный чат WhatsApp со скрытым id (lid): номера нет ни в ярлыке, ни в уведомлении. Имя собеседника — заголовок
+     * уведомления (у WhatsApp это имя из книги контактов). Ровно один контакт с точно таким именем и с номером —
+     * фото сохраняется под его номерами; ни одного или несколько — ничего не делаем. Сам lid в номер не превращается.
+     */
+    private fun byName(ex: Bundle, n: Notification, lid: String) {
+        val title = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: ex.getCharSequence(Notification.EXTRA_TITLE))
+            ?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        // Чат с самим собой (заметки себе): это не собеседник.
+        val self = selfPerson(ex)
+        if (self != null && (self.name?.toString()?.trim() == title || (self.key != null && self.key == lid))) return
+        val now = System.currentTimeMillis()
+        synchronized(lastCheck) {
+            if (now - (lastCheck[lid] ?: 0L) < THROTTLE_MS) return
+            lastCheck[lid] = now
+        }
+        // Картинка — как в чате с номером: значок отправителя последнего сообщения (не самого пользователя), иначе большая картинка.
+        val icon = messageSenders(ex).filterNot { p -> self != null && (p == self || (p.key != null && p.key == self.key)) }
+            .asReversed().firstOrNull { it.icon != null && MessengerIds.phoneFromPerson(it.key, it.uri, true) == null }?.icon
+            ?: n.getLargeIcon() ?: return
+        val (contactId, phones) = contactByName(title) ?: return
+        val keys = phones.mapNotNull { MessengerIds.avatarKey(it) }.distinct()
+        if (keys.isEmpty()) return
+        val bmp = bitmap(icon) ?: return
+        store(keys, contactId, bmp)
+    }
+
+    /** Сохранить фото под номерами контакта и, если включено «Записывать фото в контакт телефона», — в сам контакт (один раз). */
+    private fun store(keys: List<String>, contactId: Long?, bmp: Bitmap) {
+        var changed = false
+        for (k in keys) changed = AvatarStore.save(k, bmp, manual = false) or changed
+        val entries = keys.mapNotNull { AvatarStore.entry(it) }
+        if (entries.isEmpty()) return
+        // Скрытый контакт в книге телефона отсутствует: фото остаётся только в звонилке. Фото, выбранное вручную, не заменяем.
+        val owned = entries.firstNotNullOfOrNull { it.sysPhotoId }
+        if (contactId != null && settings?.photosToContacts == true && entries.none { it.manual } && (changed || owned == null) &&
             checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-            val bytes = AvatarStore.file(key).readBytes()
-            val id = runBlocking { runCatching { ContactsWriter(this@AvatarListener).setPhoto(contactId, bytes, keepForeign = true, ownedPhotoId = e.sysPhotoId) }.getOrNull() }
-            if (id != null) AvatarStore.setSysPhotoId(key, id)
+            val bytes = AvatarStore.file(keys.first()).readBytes()
+            val id = runBlocking { runCatching { ContactsWriter(this@AvatarListener).setPhoto(contactId, bytes, keepForeign = true, ownedPhotoId = owned) }.getOrNull() }
+            if (id != null) for (k in keys) AvatarStore.setSysPhotoId(k, id)
         }
     }
+
+    /** Контакт телефона с точно таким отображаемым именем: id и номера. null — таких нет, их несколько или у него нет номера. */
+    private fun contactByName(name: String): Pair<Long, List<String>>? {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        return runCatching {
+            val ids = contentResolver.query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY}=?", arrayOf(name), null)?.use { c ->
+                buildSet { while (c.moveToNext()) if (c.getString(1) == name) add(c.getLong(0)) }
+            }.orEmpty()
+            val id = ids.singleOrNull() ?: return null
+            val phones = contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID}=?", arrayOf(id.toString()), null)?.use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.takeIf { it.isNotBlank() }?.let { add(it) } }
+            }.orEmpty()
+            if (phones.isEmpty()) null else id to phones
+        }.getOrNull()
+    }
+
+    private fun selfPerson(ex: Bundle): Person? =
+        if (Build.VERSION.SDK_INT >= 33) ex.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
+        else @Suppress("DEPRECATION") ex.getParcelable<Person>(Notification.EXTRA_MESSAGING_PERSON)
 
     /**
      * Чей номер и какая картинка. Личный чат WhatsApp: номер из JID ярлыка, картинка — значок отправителя последнего
@@ -127,8 +187,7 @@ class AvatarListener : NotificationListenerService() {
      */
     private fun pick(ex: Bundle, jidPhone: String?, wa: Boolean, n: Notification): Pair<String, Icon>? {
         // Сам пользователь (android.messagingUser) — не собеседник: его аватарку не берём.
-        val self = if (Build.VERSION.SDK_INT >= 33) ex.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
-            else @Suppress("DEPRECATION") ex.getParcelable<Person>(Notification.EXTRA_MESSAGING_PERSON)
+        val self = selfPerson(ex)
         val senders = messageSenders(ex).filterNot { p -> self != null && (p == self || (p.key != null && p.key == self.key)) }
         for (p in senders.asReversed()) {
             val icon = p.icon ?: continue

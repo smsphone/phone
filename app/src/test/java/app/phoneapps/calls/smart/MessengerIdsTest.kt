@@ -74,4 +74,13 @@ class MessengerIdsTest {
         assertFalse(MessengerIds.sameNumber("+79990001234", "+79990001235"))
         assertFalse(MessengerIds.sameNumber(null, null))
     }
+
+    @Test fun lidIsHiddenIdWithoutNumber() {
+        assertTrue(MessengerIds.isLidJid("235463126347885@lid"))
+        assertNull(MessengerIds.phoneFromJid("235463126347885@lid"))
+        assertFalse(MessengerIds.isLidJid("79990001234@s.whatsapp.net"))
+        assertFalse(MessengerIds.isLidJid("120363000000000000@g.us"))
+        assertFalse(MessengerIds.isLidJid("@lid"))
+        assertFalse(MessengerIds.isLidJid(null))
+    }
 }

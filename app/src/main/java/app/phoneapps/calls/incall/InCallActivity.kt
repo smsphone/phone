@@ -131,7 +131,9 @@ class InCallActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     if (c != null) CallScreen(c, calls.filter { it.call != c.call && it.state != Call.STATE_DISCONNECTED }) { d -> tones?.startTone(toneFor(d), 120); c.call?.playDtmfTone(d); c.call?.stopDtmfTone() }
                     else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        last?.let { Avatar(it.info, 96.dp); Spacer(Modifier.height(16.dp)); Text(it.info.title, style = MaterialTheme.typography.headlineSmall); Text(it.info.technical, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        last?.let { Avatar(it.info, 96.dp); Spacer(Modifier.height(16.dp)); Text(it.info.title, style = MaterialTheme.typography.headlineSmall)
+                            it.info.nameNote?.let { n -> Text(n, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) }
+                            Text(it.info.technical, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Spacer(Modifier.height(12.dp))
                         Text("Звонок завершён" + (last?.let { l -> l.call?.details?.disconnectCause?.let { dc -> endReason(dc.code) } } ?: ""), style = MaterialTheme.typography.titleMedium)
                     }
@@ -219,15 +221,17 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
         Spacer(Modifier.height(if (keypad) 8.dp else 24.dp))
         if (!keypad) { PulsingAvatar(c, waiting); Spacer(Modifier.height(20.dp)) }
         Text(c.info.title, style = if (keypad) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2)
+        // Имя из подписи сети, Telegram или YACB задал сам звонящий: пометка сразу под ним.
+        c.info.nameNote?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = cs.error, textAlign = TextAlign.Center) }
         // Конференция: вместо номера — её участники.
         if (c.members.isNotEmpty()) Text(c.members.joinToString(", "), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
         // Полный номер и метка всегда видны под названием.
-        else if (c.info.subtitle.isNotBlank()) SelectionContainer {
-            Text(c.info.subtitle, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
+        else c.info.subtitle(withNote = false).takeIf { it.isNotBlank() }?.let { sub -> SelectionContainer {
+            Text(sub, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+        } }
         if (!keypad) {
             Spacer(Modifier.height(10.dp))
-            TrustChips(c)
+            TrustChips(c, locked)
             // Своя заметка к номеру — видна при каждом звонке с него.
             if (note.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
@@ -242,7 +246,7 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                 Icon(Icons.Outlined.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (facts) "Скрыть подробности" else "Подробнее о номере")
             }
             if (facts) Surface(color = cs.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.padding(16.dp)) { FactsList(c.info.facts()) }
+                Box(Modifier.padding(16.dp)) { FactsList(c.info.facts(lockScreen = locked)) }
             }
             if (c.info.lookalikeOf != null) Warning(cs.errorContainer, cs.onErrorContainer,
                 "Номер только похож на номер банка «${c.info.lookalikeOf}». Банк не спрашивает коды и не просит переводить деньги.")
@@ -565,10 +569,11 @@ private fun PulsingAvatar(c: UiCall, pulse: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TrustChips(c: UiCall) {
+private fun TrustChips(c: UiCall, locked: Boolean) {
     val cs = MaterialTheme.colorScheme
     val chips = buildList {
-        if (c.info.contactName != null) add(if (c.info.hidden) Triple(Icons.Outlined.Lock, "Скрытый контакт", cs.secondaryContainer)
+        // На заблокированном экране скрытый контакт выглядит как обычный: значок выдал бы, что он скрытый.
+        if (c.info.contactName != null) add(if (c.info.hidden && !locked) Triple(Icons.Outlined.Lock, "Скрытый контакт", cs.secondaryContainer)
             else Triple(Icons.Outlined.Person, "Контакт", cs.secondaryContainer))
         if (c.info.lookalikeOf != null) add(Triple(Icons.Outlined.GppBad, "Похож на банк", cs.errorContainer))
         else if (c.info.bank != null) add(Triple(Icons.Outlined.AccountBalance, "Номер из справочника банка", cs.secondaryContainer))
@@ -611,7 +616,7 @@ private fun OtherCalls(others: List<UiCall>) {
             Avatar(o.info, 36.dp); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(o.info.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                Text(stateText(o) ?: "Разговор", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(listOfNotNull(stateText(o) ?: "Разговор", o.info.nameNote).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (o.state == Call.STATE_HOLDING) TextButton(onClick = { o.doHold(false) }) { Text("Переключить") }
             IconButton(onClick = { o.doHangup() }) { Icon(Icons.Filled.CallEnd, "Завершить", tint = END_RED) }

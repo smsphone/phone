@@ -12,7 +12,7 @@ import app.phoneapps.calls.smart.Level
 /**
  * Сведения о номере для приложения «Сообщения»: название из справочников, имя из Telegram,
  * вывод по базам репутации, оператор и регион. Читать могут только приложения с той же подписью
- * (разрешение уровня signature). Обычные контакты здесь не отдаются — у SMS свой доступ к книге.
+ * (разрешение уровня signature и сверка SHA-256 сертификатов в Peer.callerTrusted). Обычные контакты здесь не отдаются — у SMS свой доступ к книге.
  * Скрытые контакты (их нет в системной книге) отдаются: name, name_source = "hidden_contact", level = "CONTACT".
  * content://app.phoneapps.calls.numberinfo/number/79990001234
  * content://app.phoneapps.calls.numberinfo/hidden_contacts — номера скрытых контактов (name, number, label)
@@ -34,8 +34,11 @@ class NumberInfoProvider : ContentProvider() {
                 return c
             }
             if (i.contactName != null) return c
-            val name = i.tgName ?: i.dbName?.name
-            val src = when { i.tgName != null -> "Telegram"; i.dbName != null -> app.phoneapps.calls.smart.CallerInfo.SHORT[i.dbName!!.source]; else -> null }
+            // Имя из Telegram или YACB с названием банка или цифрами не отдаём: его задал сам владелец номера.
+            val tg = i.safeTgName
+            val dir = i.safeDbName
+            val name = tg ?: dir?.name
+            val src = when { tg != null -> "Telegram"; dir != null -> app.phoneapps.calls.smart.CallerInfo.SHORT[dir.source]; else -> null }
             val level = i.verdict?.level?.takeIf { it == Level.SPAM || it == Level.SUSPICIOUS }?.name
             val note = when (i.verdict?.level) {
                 Level.SPAM -> "Спам" + (i.db?.rep?.let { r -> ": ${r.neg} жалоб" + (r.category?.let { k -> ", $k" } ?: "") } ?: "")

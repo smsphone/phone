@@ -43,9 +43,18 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DialSheet(start: String, onDismiss: () -> Unit) {
+internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var num by rememberSaveable(start) { mutableStateOf(start) }
+    // Ссылка tel: извне со служебным кодом (*21*…#, ##002# и т. п.): предупреждение и отдельное подтверждение перед звонком.
+    val serviceCode = fromLink && Numbers.isServiceCode(num)
+    var askCode by remember { mutableStateOf(false) }
+    if (askCode) AlertDialog(onDismissRequest = { askCode = false },
+        icon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text("Набрать служебный код?") },
+        text = { Text("Код «$num» пришёл из ссылки. Он может, например, включить переадресацию ваших звонков на чужой номер. Набирайте, только если знаете, что он делает.") },
+        confirmButton = { TextButton(onClick = { askCode = false; placeCall(ctx, num); onDismiss() }) { Text("Набрать код", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { askCode = false }) { Text("Отмена") } })
     // Поиск контакта и банка — в фоне и с паузой 150 мс, чтобы быстрый набор не тормозил клавиатуру.
     val info = produceState<CallerInfo?>(null, num) {
         value = if (Numbers.key(num).length >= 3) { kotlinx.coroutines.delay(150); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Graph.identify.info(num) } } else null
@@ -60,6 +69,13 @@ internal fun DialSheet(start: String, onDismiss: () -> Unit) {
             }
             if (post.isNotEmpty()) Text("После соединения наберёт ещё: $post", style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
+            if (serviceCode) Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Warning, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                    Text("Это служебный код оператора (например, переадресация звонков), а не номер телефона", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             if (info != null && (info.contactName != null || info.bank != null || info.lookalikeOf != null || info.plan != null ||
                     info.db?.results?.any { it.status == app.phoneapps.calls.smart.SourceStatus.FOUND } == true))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,7 +86,7 @@ internal fun DialSheet(start: String, onDismiss: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Dialpad { num += it }
             Spacer(Modifier.height(16.dp))
-            FloatingActionButton(onClick = { placeCall(ctx, num); onDismiss() }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
+            FloatingActionButton(onClick = { if (serviceCode) askCode = true else { placeCall(ctx, num); onDismiss() } }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
                 contentColor = androidx.compose.ui.graphics.Color.White) { Icon(Icons.Filled.Call, "Позвонить") }
             Spacer(Modifier.height(16.dp))
         }

@@ -19,7 +19,7 @@ data class CallerInfo(
     val bank: BankNumber?,
     val lookalikeOf: String?,
     val userHidden: Boolean,
-    /** Подпись от оператора (маркировка звонков организаций, 41-ФЗ), если сеть её передала. */
+    /** Подпись, которую передала сеть (CNAP): её может задать сам звонящий, поэтому она не проверена. */
     val networkLabel: String? = null,
     /** Кому выдан диапазон номеров по реестру Минцифры (номер мог перейти к другому оператору). */
     val plan: NumInfo? = null,
@@ -29,6 +29,13 @@ data class CallerInfo(
     val tg: app.phoneapps.calls.data.TgName? = null,
     /** Скрытый контакт: хранится только в звонилке (contactId отрицательный), другие приложения его не видят. */
     val hidden: Boolean = false,
+    /**
+     * Имена из непроверенных источников (подпись сети, Telegram, YACB), в которых есть название банка или цифры.
+     * Заголовком они не ставятся. Заполняет Identify.info (у него справочник банков).
+     */
+    val riskyNames: Set<String> = emptySet(),
+    /** networkLabel поставило само приложение («Конференция»), а не сеть. */
+    val labelOwn: Boolean = false,
 ) {
     val tgName: String? get() = tg?.takeIf { it.status == "FOUND" }?.name
     /** Вывод по базам (зеркала одной базы считаются один раз). Название из справочника «безопасным» номер не делает. */
@@ -40,10 +47,41 @@ data class CallerInfo(
 
     val technical get() = Numbers.technical(raw)
     val withheld get() = Numbers.isWithheld(raw)
-    val title: String get() = contactName ?: bank?.bank ?: networkLabel ?: (tgName ?: dbName?.name)?.takeIf { lookalikeOf == null } ?: technical
-    /** Строка под названием: метка + полный номер. */
-    val subtitle: String
-        get() = listOfNotNull(
+    /** Имя из непроверенного источника, если оно не подозрительное (без банка и цифр). */
+    private fun shown(n: String?) = n?.takeIf { it !in riskyNames }
+    private val labelShown get() = if (labelOwn) networkLabel else shown(networkLabel)
+    /** Имя из Telegram, которое можно показать (без названия банка и цифр). */
+    val safeTgName: String? get() = shown(tgName)
+    /** Название из справочника, которое можно показать: подписи YACB проверяются, как имя из Telegram. */
+    val safeDbName: SourcedName? get() = dbName?.takeIf { it.source !in UNVERIFIED_DB || shown(it.name) != null }
+
+    /**
+     * Заголовок и его источник (name_source для «Сообщений»): contact, hidden_contact, bank, network, Telegram,
+     * короткое имя справочника; null — номер. unverified — имя задал звонящий или чужая база.
+     */
+    private data class Pick(val name: String, val source: String?, val unverified: Boolean)
+    private val pick: Pick get() = when {
+        contactName != null -> Pick(contactName, if (hidden) SOURCE_HIDDEN else "contact", false)
+        bank != null -> Pick(bank.bank, "bank", false)
+        // Номер, похожий на банковский, подписью звонящего не называем.
+        lookalikeOf != null -> Pick(technical, null, false)
+        labelShown != null -> Pick(labelShown!!, if (labelOwn) null else "network", !labelOwn)
+        safeTgName != null -> Pick(safeTgName!!, "Telegram", true)
+        safeDbName != null -> safeDbName!!.let { n -> Pick(n.name, SHORT[n.source] ?: n.source, n.source in UNVERIFIED_DB) }
+        else -> Pick(technical, null, false)
+    }
+    val title: String get() = pick.name
+    val titleSource: String? get() = pick.source
+    /** Пометка рядом с заголовком, если имя задал звонящий или чужая база. */
+    val nameNote: String? get() = if (pick.unverified) NAME_NOTE else null
+    /** Строка под названием: пометка о непроверенном имени, метка, полный номер. */
+    val subtitle: String get() = subtitle(true)
+
+    /** withNote = false — без пометки о непроверенном имени (экран звонка показывает её отдельной строкой). */
+    fun subtitle(withNote: Boolean): String {
+        val p = pick
+        return listOfNotNull(
+            nameNote?.takeIf { withNote },
             when {
                 lookalikeOf != null -> "Похож на номер банка «$lookalikeOf»"
                 bank != null && contactName == null -> "Банк · " + bank.role
@@ -55,22 +93,25 @@ data class CallerInfo(
                 Level.SUSPICIOUS -> "Есть жалобы" + (db?.rep?.category?.let { c -> ": $c" } ?: "")
                 else -> null
             },
-            if (known || tgName == null) null else "имя из Telegram",
-            if (known) null else dbName?.takeIf { tgName == null }?.let { n -> "справочник " + SHORT[n.source].orEmpty() + if (dbNames.size > 1) " · ещё ${dbNames.size - 1}" else "" },
+            if (p.source == "Telegram") "имя из Telegram" else null,
+            if (known || p.source == null || p.source == "network" || p.source == "Telegram") null
+                else safeDbName?.let { n -> "справочник " + SHORT[n.source].orEmpty() + if (dbNames.size > 1) " · ещё ${dbNames.size - 1}" else "" },
             if (known) null else db?.takeIf { it.disposable }?.let { "одноразовый номер" },
-            networkLabel?.takeIf { it != title }?.let { "Оператор: $it" },
+            labelShown?.takeIf { !labelOwn && it != p.name }?.let { "подпись сети: $it" },
             plan?.takeIf { contactName == null && bank == null && lookalikeOf == null }?.let { it.operator + " · " + it.region },
-            technical.takeIf { it != title },
+            technical.takeIf { it != p.name },
         ).joinToString(" · ")
+    }
 
-    fun facts(): List<Pair<String, String>> = buildList {
+    /** lockScreen — экран заблокирован: строки «Скрытый контакт» нет. */
+    fun facts(lockScreen: Boolean = false): List<Pair<String, String>> = buildList {
         add("Номер, как пришёл" to if (withheld) "скрыт" else "«$raw»")
         add("Полный номер" to technical)
         Numbers.e164(raw)?.let { add("Международный формат" to it) }
         add("Тип" to when { withheld -> "номер скрыт"; Numbers.isShort(raw) -> "короткий номер"; else -> "телефонный номер" })
         contactName?.let { add("Контакт" to it) }
-        if (hidden) add("Скрытый контакт" to "хранится только в звонилке, другим приложениям не виден")
-        networkLabel?.let { add("Подпись оператора" to it) }
+        if (hidden && !lockScreen) add("Скрытый контакт" to "хранится только в звонилке, другим приложениям не виден")
+        networkLabel?.takeIf { !labelOwn }?.let { add("Подпись сети" to "$it — её задаёт звонящий, не проверено") }
         plan?.let {
             add("Диапазон выдан" to it.operator + if (it.mobile) " (мобильный)" else " (городской)")
             add("Регион по реестру" to it.region)
@@ -105,6 +146,10 @@ data class CallerInfo(
          * финансового рынка), ФССП, ФНС, открытые данные Москвы, Wikidata, AllThePlaces, OSM, подписи YACB.
          */
         val NAME_ORDER = listOf("N12", "N06", "N08", "N09", "N10", "N11", "N05", "N04", "N01", "N07")
+        /** Справочники, куда подпись к номеру может добавить кто угодно, в том числе сам звонящий. */
+        val UNVERIFIED_DB = setOf("N07")
+        const val NAME_NOTE = "имя задал звонящий, не проверено"
+        const val SOURCE_HIDDEN = "hidden_contact"
         val SHORT = mapOf("F01" to "YACB", "F02" to "spam-db", "F04" to "CallFilter", "F05" to "iP1SMS", "N01" to "OpenStreetMap",
             "N04" to "AllThePlaces", "N05" to "Wikidata", "N06" to "Банк России", "N07" to "YACB", "N08" to "реестры ЦБ",
             "N09" to "ФССП", "N10" to "ФНС", "N11" to "data.mos.ru", "N12" to "офиц. сайт")
@@ -169,7 +214,7 @@ class Identify(private val ctx: Context, private val book: BankBook, private val
         val r = raw.orEmpty()
         val c = contact(r)
         val bank = book.find(r)
-        return CallerInfo(
+        val info = CallerInfo(
             raw = r, contactName = c?.name, contactId = c?.id, lookupKey = c?.lookup, photoUri = c?.photo,
             bank = bank, lookalikeOf = if (c == null) book.lookalike(r) else null,
             userHidden = !Numbers.isWithheld(r) && Numbers.key(r) in (hidden ?: store.hiddenKeys()),
@@ -181,7 +226,13 @@ class Identify(private val ctx: Context, private val book: BankBook, private val
                 runCatching { app.phoneapps.calls.data.TelegramNames.lookup(ctx, e.removePrefix("+"), askTg) }.getOrNull() },
             hidden = c?.hidden == true,
         )
+        return info.copy(riskyNames = riskyNames(info))
     }
+
+    /** Имена из непроверенных источников с названием банка из справочника или цифрами: заголовком их не ставим. */
+    fun riskyNames(i: CallerInfo): Set<String> =
+        listOfNotNull(i.networkLabel.takeIf { !i.labelOwn }, i.tgName, i.dbName?.takeIf { it.source in CallerInfo.UNVERIFIED_DB }?.name)
+            .filter { n -> n.any(Char::isDigit) || book.mentionedIn(n) }.toSet()
 
     companion object {
         private const val MISS_TTL_MS = 30_000L

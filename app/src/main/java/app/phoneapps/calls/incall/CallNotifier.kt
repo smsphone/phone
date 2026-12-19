@@ -15,6 +15,8 @@ import androidx.core.app.Person
 import app.phoneapps.calls.Graph
 import app.phoneapps.calls.MainActivity
 import app.phoneapps.calls.R
+import app.phoneapps.calls.smart.Level
+import app.phoneapps.calls.smart.Numbers
 
 object CallNotifier {
     const val CH_INCOMING = "incoming"
@@ -64,6 +66,8 @@ object CallNotifier {
         val photo = app.phoneapps.calls.ui.ContactPhotos.notificationIcon(ctx, c.info, allowIo = false)
         val person = Person.Builder().setName(title).setImportant(c.info.contactName != null)
             .apply { photo?.let { setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) } }.build()
+        // Скрытый контакт: на заблокированном экране — уведомление без имени, номера и фото.
+        val pub = if (c.info.hidden) publicCall(ctx, c) else null
         return if (c.state == Call.STATE_RINGING && c.silent) {
             NotificationCompat.Builder(ctx, CH_SILENT).setSmallIcon(R.drawable.ic_stat_call)
                 .setContentTitle("Тихий звонок: $title").setLargeIcon(photo)
@@ -72,14 +76,14 @@ object CallNotifier {
                 .setContentIntent(ui(ctx)).setOngoing(true).setCategory(NotificationCompat.CATEGORY_CALL)
                 .addAction(0, "Ответить", answer(ctx, c))
                 .addAction(0, "Отклонить", act(ctx, CallActionReceiver.DECLINE, 2, c))
-                .build()
+                .hideOnLock(pub).build()
         } else if (c.state == Call.STATE_RINGING) {
             NotificationCompat.Builder(ctx, CH_INCOMING).setSmallIcon(R.drawable.ic_stat_call)
                 .setStyle(NotificationCompat.CallStyle.forIncomingCall(person, act(ctx, CallActionReceiver.DECLINE, 2, c), answer(ctx, c)))
                 .setContentText(sub).setLargeIcon(photo)
                 .apply { if (fullScreen) setFullScreenIntent(ui(ctx), true) }
                 .setContentIntent(ui(ctx)).setOngoing(true).setCategory(NotificationCompat.CATEGORY_CALL)
-                .build()
+                .hideOnLock(pub).build()
         } else {
             NotificationCompat.Builder(ctx, CH_ONGOING).setSmallIcon(R.drawable.ic_stat_call)
                 .setStyle(NotificationCompat.CallStyle.forOngoingCall(person, act(ctx, CallActionReceiver.HANGUP, 3, c)))
@@ -87,8 +91,25 @@ object CallNotifier {
                 .setUsesChronometer(c.connectedAt > 0).setWhen(if (c.connectedAt > 0) c.connectedAt else System.currentTimeMillis())
                 .setContentIntent(ui(ctx)).setOngoing(true).setCategory(NotificationCompat.CATEGORY_CALL)
                 .setFullScreenIntent(ui(ctx), false)
-                .build()
+                .hideOnLock(pub).build()
         }
+    }
+
+    /** pub != null — уведомление приватное: на заблокированном экране вместо него показывается pub. */
+    private fun NotificationCompat.Builder.hideOnLock(pub: Notification?) =
+        apply { if (pub != null) setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(pub) }
+
+    /** Вид звонка скрытого контакта для заблокированного экрана: без имени, номера и фото, но с кнопками. */
+    private fun publicCall(ctx: Context, c: UiCall): Notification {
+        val ringing = c.state == Call.STATE_RINGING
+        return NotificationCompat.Builder(ctx, if (!ringing) CH_ONGOING else if (c.silent) CH_SILENT else CH_INCOMING).setSmallIcon(R.drawable.ic_stat_call)
+            .setContentTitle(if (ringing) "Входящий звонок" else "Звонок")
+            .setContentIntent(ui(ctx)).setOngoing(true).setCategory(NotificationCompat.CATEGORY_CALL)
+            .apply {
+                if (ringing) addAction(0, "Ответить", answer(ctx, c)).addAction(0, "Отклонить", act(ctx, CallActionReceiver.DECLINE, 2, c))
+                else addAction(0, "Завершить", act(ctx, CallActionReceiver.HANGUP, 3, c))
+            }
+            .build()
     }
 
     fun post(ctx: Context, id: Int, n: Notification) { if (allowed(ctx)) runCatching { NotificationManagerCompat.from(ctx).notify(id, n) } }
@@ -111,17 +132,29 @@ object CallNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // Перезвонить и написать — только одному известному номеру (не скрытому).
         val one = count <= 1 && number.isNotBlank() && !info.withheld
-        // «Перезвонить» — через свой приёмник (он не экспортирован), а не неявным ACTION_CALL.
-        val call = if (one) PendingIntent.getBroadcast(ctx, 13, Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.CALLBACK)
-            .putExtra(CallActionReceiver.EXTRA_NUMBER, number), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
+        // «Перезвонить» не предлагаем спаму, номерам с жалобами и похожим на банковские: перезвон им и нужен мошенникам.
+        val risky = info.lookalikeOf != null || info.verdict?.level.let { it == Level.SPAM || it == Level.SUSPICIOUS }
+        // Обычный номер — звонок через свой приёмник (он не экспортирован), а не неявным ACTION_CALL.
+        // Остальное (служебные коды и т. п.) только открывается в наборе: звонит пользователь сам, после предупреждения.
+        val call = if (!one || risky) null else if (Numbers.callable(number) != null) PendingIntent.getBroadcast(ctx, 13,
+            Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.CALLBACK).putExtra(CallActionReceiver.EXTRA_NUMBER, number),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            else PendingIntent.getActivity(ctx, 13, CallActionReceiver.dialIntent(ctx, number), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val sms = if (one) PendingIntent.getActivity(ctx, 14, Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
+        val title = if (count > 1) "Пропущенных звонков: $count" else "Пропущенный звонок"
+        // Скрытый контакт: на заблокированном экране — без имени, номера и фото.
+        val pub = if (info.hidden) NotificationCompat.Builder(ctx, CH_MISSED).setSmallIcon(R.drawable.ic_stat_call).setContentTitle(title)
+            .setWhen(System.currentTimeMillis()).setShowWhen(true)
+            .setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MISSED_CALL).build() else null
         post(ctx, ID_MISSED, NotificationCompat.Builder(ctx, CH_MISSED).setSmallIcon(R.drawable.ic_stat_call)
-            .setContentTitle(if (count > 1) "Пропущенных звонков: $count" else "Пропущенный: ${info.title}")
+            .setContentTitle(if (count > 1) title else "Пропущенный: ${info.title}")
             .setContentText(info.subtitle.ifBlank { info.technical })
             .apply { if (count <= 1) setLargeIcon(app.phoneapps.calls.ui.ContactPhotos.notificationIcon(ctx, info, allowIo = true)) }
-            .apply { if (call != null) addAction(0, "Перезвонить", call); if (sms != null) addAction(0, "SMS", sms) }
+            // «Перезвонить» — только после разблокировки телефона.
+            .apply { if (call != null) addAction(NotificationCompat.Action.Builder(0, "Перезвонить", call).setAuthenticationRequired(true).build()); if (sms != null) addAction(0, "SMS", sms) }
             .setWhen(System.currentTimeMillis()).setShowWhen(true)
-            .setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MISSED_CALL).build())
+            .setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .hideOnLock(pub).build())
     }
 }

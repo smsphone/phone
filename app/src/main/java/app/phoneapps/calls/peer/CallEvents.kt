@@ -43,9 +43,17 @@ object CallEvents {
         return runCatching { app.contentResolver.insert(CALL_URI, values("missed", number, at, info, note)) }.getOrNull() != null
     }
 
+    /**
+     * name — заголовок (имя с банком или цифрами из подписи сети, Telegram или YACB сюда не попадает, см. CallerInfo.title);
+     * name_source — откуда он, как в NumberInfoProvider: contact, hidden_contact, bank, network, Telegram, короткое имя справочника.
+     * Имя, которое задал звонящий, помечается и в note: «Сообщения» передают на компьютер только name, tag и note.
+     */
     private fun values(kind: String, number: String, at: Long, i: CallerInfo?, note: String?) = ContentValues().apply {
-        put("kind", kind); put("from", number); put("at", at); put("note", note)
-        put("name", i?.let { it.contactName ?: it.title.takeIf { t -> t != number } })
+        val name = i?.let { it.contactName ?: it.title.takeIf { t -> t != number } }
+        put("kind", kind); put("from", number); put("at", at)
+        put("note", listOfNotNull(note, i?.nameNote?.takeIf { name != null }).joinToString(" · ").ifEmpty { null })
+        put("name", name)
+        put("name_source", i?.titleSource?.takeIf { name != null })
         put("tag", when { i?.contactName != null -> "personal"; i?.bank != null -> "bank"; else -> null })
         put("logo", i?.bank?.takeIf { i.contactName == null }?.logo?.takeIf { LOGO.matches(it) })
     }

@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_UPDATES = "open_updates"
     }
     private val dialNumber = mutableStateOf<String?>(null)
+    /** Номер в наборе пришёл ссылкой tel: извне (а не набран здесь): служебный код тогда — только после подтверждения. */
+    private val dialFromLink = mutableStateOf(false)
     private val addContact = mutableStateOf<Pair<String, Boolean>?>(null)
     /** Открыть вкладку (из уведомления о пропущенном — «Недавние»). */
     private val openTab = mutableStateOf<String?>(null)
@@ -68,7 +70,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Настройки — общий StateFlow из AppContainer, а не новая подписка на DataStore в каждом экране.
             val s by Graph.settingsState.collectAsStateWithLifecycle()
-            AppTheme(s) { Home(s, dialNumber, addContact, openTab) }
+            AppTheme(s) { Home(s, dialNumber, dialFromLink, addContact, openTab) }
         }
     }
 
@@ -80,8 +82,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(i: Intent?) {
         // Номер из чужой ссылки: только tel:, только цифры и + * # , ; (невидимые и управляющие символы убираются).
-        if ((i?.action == Intent.ACTION_DIAL || i?.action == Intent.ACTION_VIEW) && (i.data == null || i.data?.scheme == "tel"))
+        if ((i?.action == Intent.ACTION_DIAL || i?.action == Intent.ACTION_VIEW) && (i.data == null || i.data?.scheme == "tel")) {
             dialNumber.value = app.phoneapps.calls.smart.Numbers.cleanDial(i.data?.schemeSpecificPart)
+            dialFromLink.value = i.data != null
+        }
         i?.getStringExtra(EXTRA_TAB)?.let { openTab.value = it }
         if (i?.getBooleanExtra(EXTRA_UPDATES, false) == true) openTab.value = "SETTINGS_UPDATES"
         if (i?.action == ACTION_ADD_CONTACT) i.getStringExtra("phone")?.takeIf { it.isNotBlank() }?.let { phone ->
@@ -114,7 +118,7 @@ private object PermAsk { var asked = false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: MutableState<Pair<String, Boolean>?>, openTab: MutableState<String?>) {
+private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink: MutableState<Boolean>, addContact: MutableState<Pair<String, Boolean>?>, openTab: MutableState<String?>) {
     val ctx = LocalContext.current
     val roles = ctx.getSystemService(RoleManager::class.java)
     // Демо-сборка ведёт себя как звонилка по умолчанию: без карточки «Сделать звонилкой» и запроса роли.
@@ -203,7 +207,7 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: 
                     })
             }
         },
-        floatingActionButton = { if (!settings) FloatingActionButton(onClick = { dialNumber.value = "" }) { Icon(Icons.Outlined.Dialpad, "Набрать номер") } },
+        floatingActionButton = { if (!settings) FloatingActionButton(onClick = { dialFromLink.value = false; dialNumber.value = "" }) { Icon(Icons.Outlined.Dialpad, "Набрать номер") } },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (!isDialer) Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp)) {
@@ -236,7 +240,7 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, addContact: 
         }
     }
 
-    dialNumber.value?.let { start -> DialSheet(start, onDismiss = { dialNumber.value = null }) }
+    dialNumber.value?.let { start -> DialSheet(start, fromLink = dialFromLink.value, onDismiss = { dialNumber.value = null; dialFromLink.value = false }) }
     val rulesScope = rememberCoroutineScope()
     detail?.let { d -> val dk = app.phoneapps.calls.smart.Numbers.key(d.raw); NumberSheet(d, onDismiss = vm::closeDetail,
         onToggleHidden = {

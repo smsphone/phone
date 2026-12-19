@@ -224,7 +224,8 @@ class CallService : InCallService() {
             val silent = d.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true
             val known = if (conference) null else infos[c]?.takeIf { it.first.raw == raw }
             if (known == null && !conference) resolve(c, raw, label, silent)
-            val info = known?.first ?: CallerInfo(raw, null, null, null, null, null, null, false, label)
+            // Пока номер не опознан, подпись сети не показываем (её ещё не сверили со справочником банков); «Конференция» — своя.
+            val info = known?.first ?: CallerInfo(raw, null, null, null, null, null, null, false, label.takeIf { conference }, labelOwn = conference)
             UiCall(c, c.state, info, silent, known?.second,
                 d.connectTimeMillis, d.can(Call.Details.CAPABILITY_HOLD), c in pending,
                 hd = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO), wifi = d.hasProperty(Call.Details.PROPERTY_WIFI),

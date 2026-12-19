@@ -92,4 +92,39 @@ class NumbersTest {
         assertEquals("900", Identify.cacheKey("900"))
         assertEquals(Identify.cacheKey("+7 000 000-01-01"), Identify.cacheKey("8 000 000 01 01"))
     }
+
+    @Test fun bankNamesInCallerSetNames() {
+        for (n in listOf("Сбербанк", "СБЕР", "Служба безопасности Сбера", "ВТБ", "BTБ", "Альфа-Банк", "АльфаОнлайн", "т-банк", "Газпром", "служба банка"))
+            assertTrue(n, book.mentionedIn(n))
+        for (n in listOf("Иван Петров", "Ростелеком", "Отпуск", "Мама", "", null)) assertFalse(n.toString(), book.mentionedIn(n))
+    }
+
+    @Test fun riskyCallerNameIsNotTitle() {
+        val raw = "+70000000123"
+        val bad = CallerInfo(raw, null, null, null, null, null, null, false, networkLabel = "ВТБ Безопасность", riskyNames = setOf("ВТБ Безопасность"))
+        assertEquals(Numbers.technical(raw), bad.title)
+        assertNull(bad.nameNote)
+        val ok = CallerInfo(raw, null, null, null, null, null, null, false, networkLabel = "Иван")
+        assertEquals("Иван", ok.title)
+        assertEquals("network", ok.titleSource)
+        assertEquals(CallerInfo.NAME_NOTE, ok.nameNote)
+        assertTrue(ok.subtitle.startsWith(CallerInfo.NAME_NOTE))
+        assertFalse(ok.subtitle(withNote = false).contains(CallerInfo.NAME_NOTE))
+        val own = CallerInfo("", null, null, null, null, null, null, false, networkLabel = "Конференция", labelOwn = true)
+        assertEquals("Конференция", own.title)
+        assertNull(own.nameNote)
+    }
+
+    @Test fun serviceCodesAndCallbackNumbers() {
+        assertTrue(Numbers.isServiceCode("*21*+70000000101#"))
+        assertTrue(Numbers.isServiceCode("##002#"))
+        assertTrue(Numbers.isServiceCode("8800#1"))
+        assertFalse(Numbers.isServiceCode("+70000000101"))
+        assertEquals("+70000000101", Numbers.callable("+7 (000) 000-01-01"))
+        assertEquals("900", Numbers.callable("900"))
+        assertNull(Numbers.callable("*100#"))
+        assertNull(Numbers.callable("+7000,1"))
+        assertNull(Numbers.callable("+1234567890123456"))
+        assertNull(Numbers.callable("\u0661\u0662\u0663"))
+    }
 }

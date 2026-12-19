@@ -25,6 +25,7 @@
 - **`phonedb/F01.bin`** — оценки номеров из базы YACB / Should I Answer (архив sia.zip, https://yacb.lom.name). Используется; разрешение автора запрошено.
 - **`phonedb/N07.bin`** — подписи номеров YACB (featured; https://gitlab.com/xynngh/YetAnotherCallBlocker_data, в репозитории данных лежит текст GPLv3). Используется; разрешение автора запрошено.
 - **`phonedb/F02.bin`** — сверка с зеркалом YACB от searayeah/spam-db (код MIT); в этой сборке слой пуст.
+- **`phonedb/F04.tsv`** — маски номеров сообщества CallFilter (списки kickspam, sadist, kickstart, nsk54 с форума ru.callfilter.app, взяты из копий web.archive.org). Открытой лицензии на переиздание нет; маски используются без неё. Маска только помечает звонок, звук не выключает.
 - Формат YACB разобран собственным кодом по описанию из LibPhoneNumberInfo (AGPL v3); код LibPhoneNumberInfo в репозиторий не входит.
 - **`bank_senders.json`** — буквенные имена отправителей SMS банков из https://github.com/velios/sms-formats (папки `*-ru`, `senders.txt`, снимок 2026-12-18, отфильтрован). У исходного репозитория нет лицензии. Используется; разрешение автора запрошено.
 - **`bank_official.json`** — собственная подборка общеизвестных банков России по их официальным сайтам и публичным источникам (источник указан у записей).

@@ -443,7 +443,7 @@ object PhoneDb {
      * Маски F04: строки «список<TAB>D|A<TAB>шаблон<TAB>строгая(0/1)», шаблон — начало 10-значного номера
      * (без +7), «?» — любая цифра. D — маска списка, A — разрешающее исключение: оно отменяет маски ТОГО ЖЕ списка.
      */
-    internal class MaskLayer(meta: Meta, rules: List<Rule>) : LayerBase(meta) {
+    internal class MaskLayer(meta: Meta, rules: List<Rule>, private val file: ByteArray? = null) : LayerBase(meta) {
         class Rule(val list: String, val allow: Boolean, val pattern: String, val strict: Boolean)
 
         private val byHead = HashMap<String, MutableList<Rule>>()
@@ -462,25 +462,46 @@ object PhoneDb {
                 val buf = o(m.layerFile!!) ?: return Missing(m, "файл масок не найден: ${m.layerFile}")
                 return try {
                     val bytes = ByteArray(buf.remaining()); buf.duplicate().get(bytes)
-                    MaskLayer(m, parse(String(bytes, Charsets.UTF_8)))
+                    MaskLayer(m, parse(String(bytes, Charsets.UTF_8)), bytes)
                 } catch (e: Exception) { Missing(m, "файл масок повреждён: ${e.message}") }
             }
 
-            fun parse(text: String): List<Rule> = text.lineSequence()
-                .filter { it.isNotBlank() && !it.startsWith("#") }
-                .map { line ->
-                    val p = line.split('\t')
-                    require(p.size >= 3 && (p[1] == "D" || p[1] == "A")) { "строка «$line»" }
-                    val pat = p[2].trim()
-                    require(pat.isNotEmpty() && pat.length <= 10 && pat.all { it in '0'..'9' || it == '?' }) { "шаблон «$pat»" }
-                    Rule(p[0], p[1] == "A", pat, p.getOrNull(3)?.trim() == "1")
-                }.toList()
+            /** Разбор вручную, без split: файл на десятки тысяч строк читается при первом поиске номера (то есть на звонке). */
+            fun parse(text: String): List<Rule> {
+                val out = ArrayList<Rule>(text.length / 16)
+                val lists = HashMap<String, String>() // одна строка на имя списка
+                var i = 0
+                val n = text.length
+                while (i < n) {
+                    var end = text.indexOf('\n', i); if (end < 0) end = n
+                    var e = end; if (e > i && text[e - 1] == '\r') e--
+                    if (e > i && text[i] != '#' && text.substring(i, e).isNotBlank()) {
+                        val t1 = text.indexOf('\t', i).takeIf { it in i until e } ?: throw IllegalArgumentException("строка «${text.substring(i, e)}»")
+                        val t2 = text.indexOf('\t', t1 + 1).takeIf { it in t1 + 1 until e } ?: throw IllegalArgumentException("строка «${text.substring(i, e)}»")
+                        val t3 = text.indexOf('\t', t2 + 1).let { if (it in t2 + 1 until e) it else e }
+                        require(t2 - t1 == 2 && (text[t1 + 1] == 'D' || text[t1 + 1] == 'A')) { "строка «${text.substring(i, e)}»" }
+                        val pat = text.substring(t2 + 1, t3).trim()
+                        require(pat.isNotEmpty() && pat.length <= 10 && pat.all { it in '0'..'9' || it == '?' }) { "шаблон «$pat»" }
+                        val list = text.substring(i, t1).let { lists.getOrPut(it) { it } }
+                        val strict = t3 < e && text.substring(t3 + 1, e).trim() == "1"
+                        out += Rule(list, text[t1 + 1] == 'A', pat, strict)
+                    }
+                    i = end + 1
+                }
+                return out
+            }
 
             fun matches(pattern: String, national: String): Boolean {
                 if (pattern.length > national.length) return false
                 for (i in pattern.indices) if (pattern[i] != '?' && pattern[i] != national[i]) return false
                 return true
             }
+        }
+
+        override fun verifySha(): Boolean {
+            val want = meta.sha256 ?: return false
+            val f = file ?: return false
+            return MessageDigest.getInstance("SHA-256").digest(f).joinToString("") { "%02x".format(it) } == want
         }
 
         fun hits(national: String): List<MaskHit> {

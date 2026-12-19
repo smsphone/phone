@@ -48,12 +48,27 @@ class PhoneDbTest {
 
     @Test fun layersLoaded() {
         val st = PhoneDb.layers().associateBy { it.id }
-        for (id in listOf("F01", "F02", "F05", "N01", "N04", "N05", "N06", "N07", "N08", "N09", "N10", "N11", "N12")) assertEquals(id, SourceStatus.FOUND, st[id]!!.status)
-        assertEquals(SourceStatus.UNAVAILABLE, st["F04"]!!.status) // маски не получены в этой сборке
+        for (id in listOf("F01", "F02", "F04", "F05", "N01", "N04", "N05", "N06", "N07", "N08", "N09", "N10", "N11", "N12")) assertEquals(id, SourceStatus.FOUND, st[id]!!.status)
+        assertTrue(st["F04"]!!.records > 20_000)
         assertTrue(st["F01"]!!.records > 1_000_000)
         assertEquals("YACB", st["F01"]!!.upstream)
         assertEquals(st["F01"]!!.upstream, st["F02"]!!.upstream)
-        assertTrue(PhoneDb.verify().filterKeys { it != "F04" }.values.all { it })
+        assertTrue(PhoneDb.verify().values.all { it })
+    }
+
+    @Test fun masksF04() {
+        // Строгая маска (7+ цифр номера) поднимает вывод до «есть жалобы», но не до спама: сама по себе звонок не глушит.
+        val s = hit("+7 903 007-31-23")!!
+        assertTrue(s.maskHits.any { it.list == "kickspam" && it.pattern == "9030073" && it.strict })
+        assertTrue(s.verdict().level >= Level.SUSPICIOUS)
+        // Широкая маска видна в подробностях и вывод не меняет.
+        val l = hit("+7 937 676-00-00")!!
+        assertTrue(l.maskHits.any { it.list == "sadist" && it.pattern == "937676" && !it.strict })
+        assertTrue(l.maskHits.none { it.strict })
+        // Широкие маски покрывают целые диапазоны (+7 999…): номер без жалоб остаётся нейтральным.
+        val w = hit("+7 999 000-00-01")
+        assertTrue(w.masks.isNotEmpty())
+        assertEquals(Level.NEUTRAL, w.verdict().level)
     }
 
     @Test fun reputationF01() {
@@ -160,11 +175,11 @@ class PhoneDbTest {
     }
 
     @Test fun absentNumber() {
-        val h = hit("+7 999 000-00-01")
+        val h = hit("+7 951 000-00-01")
         assertNull(h.rep); assertTrue(h.names.isEmpty()); assertFalse(h.disposable); assertTrue(h.masks.isEmpty())
         assertTrue(h.results.all { it.status != SourceStatus.FOUND })
         assertEquals(Level.NEUTRAL, h.verdict().level)
-        assertEquals("+79990000001", h.number)
+        assertEquals("+79510000001", h.number)
     }
 
     @Test fun personalRulesWin() {

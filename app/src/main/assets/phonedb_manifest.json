@@ -195,17 +195,44 @@
     "https://ru.callfilter.app/threads/293/",
     "https://ru.callfilter.app/threads/434/"
    ],
-   "files": [],
-   "snapshot_date": null,
-   "downloaded_at": null,
-   "version": null,
-   "status": "unavailable",
-   "status_reason": "Маски не включены: 18.12.2026 ru.callfilter.app недоступен из среды сборки (обрыв TLS, callfilter.app отвечает 403). Формат файла и чтение готовы (phonedb/F04.tsv).",
-   "layer_file": null,
-   "license": "Открытая лицензия на переиздание не найдена.",
-   "caveat": "Число правил не равно числу проверенных спамеров; широкая маска может охватить нормальные номера. Разрешающее исключение отменяет маски только своего списка.",
-   "counts": {},
-   "evidence_url_template": null
+   "files": [
+    {
+     "url": "https://web.archive.org/web/20241203053618/https://ru.callfilter.app/threads/kickspam-...234/",
+     "list": "kickspam"
+    },
+    {
+     "url": "https://web.archive.org/web/20250426071611/https://ru.callfilter.app/threads/sadist-...663/",
+     "list": "sadist"
+    },
+    {
+     "url": "https://web.archive.org/web/20250426072826/https://ru.callfilter.app/threads/nsk54-...434/",
+     "list": "nsk54"
+    },
+    {
+     "url": "https://web.archive.org/web/20260310091907/https://ru.callfilter.app/threads/kickstart-...12468/",
+     "list": "kickstart"
+    }
+   ],
+   "snapshot_date": "2026-03-10",
+   "downloaded_at": "2026-12-19",
+   "version": "копии web.archive.org первого сообщения тем: kickspam 03.12.2024, sadist и nsk54 26.04.2025, kickstart 10.03.2026 (форум ru.callfilter.app 19.12.2026 недоступен из-за сбоя в дата-центре)",
+   "status": "ok",
+   "layer_file": "phonedb/F04.tsv",
+   "license": "Открытая лицензия на переиздание не найдена; маски используются без неё по решению автора проекта.",
+   "caveat": "Число правил не равно числу проверенных спамеров; широкая маска может охватить нормальные номера, поэтому маска сама по себе звонок не глушит: строгая (не меньше 7 цифр номера) даёт пометку «есть жалобы», остальные видны только в подробностях. Списки — архивные копии, не самые свежие; темы 293 и 14059 в архиве не найдены. Маска +674 (не Россия) пропущена.",
+   "counts": {
+    "rules": 25418,
+    "strict": 39,
+    "lists": {
+     "kickspam": 5578,
+     "kickstart": 9996,
+     "nsk54": 18,
+     "sadist": 9826
+    }
+   },
+   "evidence_url_template": null,
+   "layer_bytes": 498467,
+   "layer_sha256": "d3f614f5b739fbe182840b7337642cccc40cf9c28bc96963e1d04fb88d8fc8cc"
   },
   {
    "id": "F05",

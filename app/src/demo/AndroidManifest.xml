@@ -2,7 +2,7 @@
 <!--
   Только для демо-сборки (buildType demo): снимки экрана на вымышленных данных.
   Убраны доступ к контактам, журналу звонков, телефонии и сети, роль звонилки, фильтр звонков,
-  фото из уведомлений, провайдеры для «Сообщений»: настоящие данные телефона демо-сборке недоступны,
+  фото из уведомлений, провайдеры для «Сообщений», VoLTE через Shizuku: настоящие данные телефона демо-сборке недоступны,
   даже если какой-то путь кода их попросит.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -19,6 +19,12 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" tools:node="remove" />
     <permission android:name="app.phoneapps.calls.permission.NUMBER_INFO" tools:node="remove" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <instrumentation android:name="app.phoneapps.calls.volte.VolteBroker" tools:node="remove" />
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" tools:node="remove" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -36,5 +42,9 @@
         <provider android:name="app.phoneapps.calls.data.NumberInfoProvider" tools:node="remove" />
         <provider android:name="app.phoneapps.calls.peer.DialProvider" tools:node="remove" />
         <service android:name="app.phoneapps.calls.peer.LegacyPcJob" tools:node="remove" />
+        <provider android:name="rikka.shizuku.ShizukuProvider" tools:node="remove" />
+        <meta-data android:name="moe.shizuku.client.V3_SUPPORT" tools:node="remove" />
+        <receiver android:name="app.phoneapps.calls.volte.VolteReceiver" tools:node="remove" />
+        <service android:name="app.phoneapps.calls.volte.VolteJob" tools:node="remove" />
     </application>
 </manifest>

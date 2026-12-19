@@ -47,6 +47,7 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
     when (settingsPage.value) {
         "rules" -> { RingRulesScreen(s) { settingsPage.value = null }; return }
         "updates" -> { app.phoneapps.calls.update.UpdatesScreen { settingsPage.value = null }; return }
+        "volte" -> { app.phoneapps.calls.volte.VolteScreen { settingsPage.value = null }; return }
     }
     fun set(f: (AppSettings) -> AppSettings) = scope.launch { Graph.settings.update(f) }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -64,6 +65,13 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
                 headlineContent = { Text("Обновления") },
                 supportingContent = { Text(up.available?.let { "Доступна версия " + it.versionName } ?: "Новые версии с GitHub") },
                 leadingContent = { BadgedBox(badge = { if (up.available != null) Badge() }) { Icon(Icons.Outlined.SystemUpdate, null) } })
+        }
+        if (app.phoneapps.calls.volte.Volte.supported) item {
+            val v by app.phoneapps.calls.volte.Volte.state.collectAsStateWithLifecycle()
+            ListItem(modifier = Modifier.clickable { settingsPage.value = "volte" },
+                headlineContent = { Text("Звонки по LTE (VoLTE)") },
+                supportingContent = { Text(if (v.enabled) "Включается само через Shizuku" + (if (v.wfc) ", с VoWiFi" else "") else "Включить VoLTE без root через Shizuku") },
+                leadingContent = { Icon(Icons.Outlined.Call, null) })
         }
         item { Section("Защита") }
         item { Switch("Похожие на банк номера — без звука", "9000, +900, 7900, 81000 и подобные. Звонок не сбрасывается.", s.silenceLookalikes) { v -> set { it.copy(silenceLookalikes = v) } } }

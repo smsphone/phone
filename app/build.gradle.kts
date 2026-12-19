@@ -70,7 +70,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     // BuildConfig.DEBUG нужен для StrictMode (только в debug-сборке).
-    buildFeatures { compose = true; buildConfig = true }
+    // aidl: IVolteService — служба Shizuku для VoLTE (volte/).
+    buildFeatures { compose = true; buildConfig = true; aidl = true }
     // libtdjni.so хранится в APK сжатой (APK меньше примерно на 12 МБ), при установке распаковывается.
     packaging { jniLibs { useLegacyPackaging = true } }
     // Слои офлайн-базы читаются напрямую из APK (memory-map), поэтому не сжимаются.
@@ -106,6 +107,10 @@ dependencies {
     // TDLib 1.8.56 — официальная библиотека Telegram (BSL-1.0), сборка tdlibx/td с JitPack: libtdjni.so + TdApi/Client.
     // https://github.com/tdlibx/td, тег 1.8.56 (коммит 77439c09d3), SHA-256 AAR 0ad84491ddc56aa8d7055371fdbae992e83a552a58738e26ab8d779a3676090a
     implementation("com.github.tdlibx:td:1.8.56")
+    // VoLTE без root (volte/): Shizuku API (Apache-2.0) и HiddenApiBypass (Apache-2.0) — для системного overrideConfig.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

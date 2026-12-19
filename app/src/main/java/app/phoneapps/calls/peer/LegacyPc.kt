@@ -35,10 +35,10 @@ import javax.net.ssl.SSLSocketFactory
  * - migrate — сразу и синхронно (его зовёт и приёмник пропущенных): переносим номер последнего отправленного
  *   пропущенного (больший из старого и нового), отменяем старую задачу, удаляем очереди и канал;
  * - cleanup — ставит задачу JobScheduler (LegacyPcJob, нужна сеть): она отключает старый телефон на сервере
- *   зашифрованным /api/v1/unpair старым ключом (не дольше 8 секунд на попытку, вместе с DNS и соединением).
+ *   зашифрованным /api/v1/unpair старым ключом (не дольше 30 секунд на адрес, вместе с DNS и соединением).
  *   Старый телефон часто — владелец сервера, и пока он там числится, управлять телефонами с другого нельзя.
  *   Поэтому при неудаче (сервер выключен, другая сеть, 421) ключ НЕ стираем: задача повторяется с нарастающей
- *   паузой. Сервер ответил 200 — стираем ключ и адреса. Через 30 дней неудач сдаёмся и стираем всё равно:
+ *   паузой. Сервер ответил 200 или 401 auth (он этот телефон уже не знает) — стираем ключ и адреса. Через 30 дней неудач сдаёмся и стираем всё равно:
  *   на сервере права к тому времени сами перейдут к другому телефону, а вручную есть tools/devices.js.
  */
 object LegacyPc {
@@ -48,7 +48,7 @@ object LegacyPc {
     private const val UNPAIR = "/api/v1/unpair"
     internal const val JOB_ID = 7303
     private const val GIVE_UP_MS = 30L * 24 * 3600_000
-    private const val ATTEMPT_MS = 8_000L
+    private const val ATTEMPT_MS = 30_000L
 
     /** Быстрая часть: безопасно звать из любого потока и сколько угодно раз. */
     @Synchronized
@@ -102,14 +102,23 @@ object LegacyPc {
         if (removed(ctx)) return true
         val old = ctx.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
         val cred = credentials(old) ?: run { wipe(ctx); return true }
-        // Весь обход адресов — с одним общим сроком: DNS и connect у Java сроку не подчиняются, поэтому работа идёт
-        // в отдельном потоке, а по истечении срока мы её бросаем (поток сам доживёт до своих таймаутов).
-        val ok = withDeadline(ATTEMPT_MS) { cred.urls.any { u -> runCatching { unpair(u, cred.device, cred.key) }.getOrDefault(false) } } == true
+        // Каждый адрес — со своим сроком: DNS и connect у Java сроку не подчиняются, поэтому запрос идёт в отдельном
+        // потоке, а по истечении срока мы его бросаем. Поток сам доживёт до своих таймаутов и, если сервер всё-таки
+        // ответил «забыл», сам сотрёт ключ.
+        for (u in cred.urls) {
+            val done = withDeadline(ATTEMPT_MS) {
+                val gone = runCatching { unpair(u, cred.device, cred.key) }.getOrDefault(false)
+                if (gone) wipe(ctx)
+                gone
+            } == true
+            if (done || removed(ctx)) return true
+        }
         val since = old.getLong("unpair_since", 0).takeIf { it > 0 } ?: System.currentTimeMillis()
-        if (ok || System.currentTimeMillis() - since > GIVE_UP_MS) { wipe(ctx); return true }
+        if (System.currentTimeMillis() - since > GIVE_UP_MS) { wipe(ctx); return true }
         return false
     }
 
+    @Synchronized
     private fun wipe(ctx: Context) {
         ctx.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         ctx.deleteSharedPreferences(OLD_PREFS)
@@ -124,7 +133,8 @@ object LegacyPc {
     }
 
     /**
-     * Старый конверт phonepc1: {"d", "n", "c"}, AES-256-GCM с AAD «phonepc1 <путь>», внутри {"ts"}. true — сервер ответил 200.
+     * Старый конверт phonepc1: {"d", "n", "c"}, AES-256-GCM с AAD «phonepc1 <путь>», внутри {"ts"}.
+     * true — сервер этот телефон больше не знает: ответил 200 (отключил) или 401 auth (отключён раньше: из браузера, командой).
      * Имя сервера проверяется один раз, и соединение идёт именно на проверенный адрес (иначе ответ DNS мог бы
      * смениться между проверкой и соединением). Для https имя остаётся для SNI и проверки сертификата.
      */
@@ -164,8 +174,14 @@ object LegacyPc {
                 val head = "POST ${url.path} HTTP/1.1\r\nHost: ${url.host}${if (url.port > 0) ":${url.port}" else ""}\r\n" +
                     "Content-Type: application/json\r\nContent-Length: ${body.size}\r\nX-Phonepc-Device: $device\r\nConnection: close\r\n\r\n"
                 s.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
-                val status = s.getInputStream().bufferedReader().readLine().orEmpty()
-                return status.split(' ').getOrNull(1) == "200"
+                // Connection: close — читаем ответ целиком (он маленький), но не больше 16 КБ.
+                val buf = java.io.ByteArrayOutputStream()
+                val input = s.getInputStream(); val chunk = ByteArray(4096)
+                while (buf.size() < 16 * 1024) { val n = input.read(chunk); if (n < 0) break; buf.write(chunk, 0, n) }
+                val text = buf.toByteArray().decodeToString()
+                val status = text.substringBefore("\r\n").split(' ').getOrNull(1)
+                val error = runCatching { JSONObject(text.substringAfter("\r\n\r\n")).optString("error") }.getOrNull()
+                return status == "200" || (status == "401" && error == "auth")
             }
         }
     }

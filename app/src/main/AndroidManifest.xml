@@ -5,6 +5,8 @@
     <!-- Сеть: «Имена из Telegram» (tg/, номер уходит лишь на серверы Telegram и только после входа)
          и обновления с GitHub (update/). Связь с компьютером — в «Сообщениях». -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Задачи JobScheduler с условием «есть сеть» (обновления, повтор отправки) без него роняют приложение. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Установка своих обновлений (PackageInstaller). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Общее signature-разрешение обоих приложений: «Телефон» пишет события звонков в «Сообщения» (app.phoneapps.sms.pcevents). -->

@@ -83,10 +83,10 @@ object LegacyPc {
         if (old.getLong("unpair_since", 0) == 0L) old.edit().putLong("unpair_since", System.currentTimeMillis()).commit()
         val js = app.getSystemService(JobScheduler::class.java) ?: return
         if (js.getPendingJob(JOB_ID) != null) return
-        js.schedule(JobInfo.Builder(JOB_ID, ComponentName(app, LegacyPcJob::class.java))
+        runCatching { js.schedule(JobInfo.Builder(JOB_ID, ComponentName(app, LegacyPcJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setBackoffCriteria(5 * 60_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-            .build())
+            .build()) }
     }
 
     private fun removed(ctx: Context) = ctx.getSharedPreferences("migrations", Context.MODE_PRIVATE).getBoolean("pc_removed", false)

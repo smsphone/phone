@@ -168,7 +168,7 @@
             android:name=".data.NumberInfoProvider"
             android:authorities="app.phoneapps.calls.numberinfo"
             android:exported="true"
-            android:readPermission="app.phoneapps.calls.permission.NUMBER_INFO" />
+            android:permission="app.phoneapps.calls.permission.NUMBER_INFO" />
         <!-- «Позвонить с ПК»: «Сообщения» просят набрать номер (call "call"; только та же подпись). -->
         <provider
             android:name=".peer.DialProvider"

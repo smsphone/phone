@@ -29,6 +29,8 @@ class MissedCallReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
+                // Перенос старого «Компьютера» (номер последнего отправленного) — до того, как сравнивать с ним.
+                app.phoneapps.calls.peer.LegacyPc.migrate(ctx)
                 val silenced = silencedByUs(ctx, i, number)
                 // Звонящий сбросил, а звонок прозвенел долю секунды: уведомление не нужно (см. FlashCalls).
                 // Отметка ставится службой разговора; на всякий случай даём ей полсекунды.
@@ -40,12 +42,13 @@ class MissedCallReceiver : BroadcastReceiver() {
                 if (!silenced && !(flash && count <= 1)) CallNotifier.showMissed(ctx, number, count)
                 // На компьютер (через «Сообщения») — каждый новый пропущенный, с пометкой, если он был тихим или «сбросили сразу».
                 // Telecom повторяет это уведомление после перезагрузки: отправляем только записи журнала новее уже отправленных.
+                // Отметка «отправлен» — только после того, как «Сообщения» приняли событие (здесь же, до finish()).
                 latestMissed(ctx)?.let { (id, at) ->
                     val pf = ctx.getSharedPreferences(MISSED_PREFS, Context.MODE_PRIVATE)
                     if (id > pf.getLong(MISSED_SENT_ID, 0)) {
-                        pf.edit().putLong(MISSED_SENT_ID, id).apply()
-                        app.phoneapps.calls.peer.CallEvents.missed(ctx, number, at,
+                        val sent = app.phoneapps.calls.peer.CallEvents.missed(ctx, number, at,
                             when { flash -> "сбросили сразу"; silenced -> "был без звука"; count > 1 -> "пропущенных: $count"; else -> null })
+                        if (sent) pf.edit().putLong(MISSED_SENT_ID, maxOf(id, pf.getLong(MISSED_SENT_ID, 0))).commit()
                     }
                 }
             } finally { pending.finish() }

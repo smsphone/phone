@@ -29,14 +29,18 @@ object CallEvents {
         }
     }
 
-    /** Пропущенный (запись журнала звонков уже отобрана: только новее отправленных). */
-    fun missed(ctx: Context, number: String, at: Long, note: String?) {
+    /**
+     * Пропущенный (запись журнала звонков уже отобрана: только новее отправленных). Зовётся из фонового потока
+     * приёмника и ждёт ответа «Сообщений». true — событие передано или не нужно (не подключено, выключено,
+     * «Сообщений» нет); false — «Сообщения» не приняли его, отправленным не считаем.
+     */
+    fun missed(ctx: Context, number: String, at: Long, note: String?): Boolean {
         val app = ctx.applicationContext
-        Graph.scope.launch {
-            if (!wanted(app, "missed")) return@launch
-            val info = runCatching { Graph.identify.info(number, askTg = false) }.getOrNull()
-            send(app, values("missed", number, at, info, note))
-        }
+        if (BuildConfig.DEMO || !Peer.trustedProvider(app, AUTHORITY, Peer.SMS_PKG)) return true
+        val want = state(app, "missed") ?: return false
+        if (!want) return true
+        val info = runCatching { Graph.identify.info(number, askTg = false) }.getOrNull()
+        return runCatching { app.contentResolver.insert(CALL_URI, values("missed", number, at, info, note)) }.getOrNull() != null
     }
 
     private fun values(kind: String, number: String, at: Long, i: CallerInfo?, note: String?) = ContentValues().apply {
@@ -46,15 +50,16 @@ object CallEvents {
         put("logo", i?.bank?.takeIf { i.contactName == null }?.logo?.takeIf { LOGO.matches(it) })
     }
 
-    /** Подключён ли компьютер в «Сообщениях» и включён ли этот вид событий (чтобы зря не опознавать номер). */
-    private fun wanted(ctx: Context, kind: String): Boolean {
-        if (BuildConfig.DEMO || !Peer.trustedProvider(ctx, AUTHORITY, Peer.SMS_PKG)) return false
-        return runCatching {
-            ctx.contentResolver.query(STATE_URI, null, null, null, null)?.use { c ->
-                c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow("linked")) == 1 && c.getInt(c.getColumnIndexOrThrow(kind)) == 1
-            }
-        }.getOrNull() == true
-    }
+    /** Подключён ли компьютер в «Сообщениях» и включён ли этот вид событий. null — «Сообщения» не ответили. */
+    private fun state(ctx: Context, kind: String): Boolean? = runCatching {
+        ctx.contentResolver.query(STATE_URI, null, null, null, null)?.use { c ->
+            c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow("linked")) == 1 && c.getInt(c.getColumnIndexOrThrow(kind)) == 1
+        }
+    }.getOrNull()
+
+    /** То же для звонка «сейчас» (чтобы зря не опознавать номер): не ответили — не шлём. */
+    private fun wanted(ctx: Context, kind: String): Boolean =
+        !BuildConfig.DEMO && Peer.trustedProvider(ctx, AUTHORITY, Peer.SMS_PKG) && state(ctx, kind) == true
 
     private fun send(ctx: Context, v: ContentValues) {
         if (!Peer.trustedProvider(ctx, AUTHORITY, Peer.SMS_PKG)) return

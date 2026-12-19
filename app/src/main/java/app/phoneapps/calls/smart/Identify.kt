@@ -144,7 +144,7 @@ class Identify(private val ctx: Context, private val book: BankBook, private val
         // Демо-сборка: вымышленные контакты (и скрытый среди них) вместо книги телефона.
         if (app.phoneapps.calls.BuildConfig.DEMO) return if (Numbers.isWithheld(raw)) null else app.phoneapps.calls.demo.DemoMode.contact(raw)
         if (Numbers.isWithheld(raw) || !canReadContacts()) return null
-        val k = Numbers.key(raw)
+        val k = cacheKey(raw)
         synchronized(cache) {
             cache[k]?.let { return it }
             misses[k]?.let { if (System.currentTimeMillis() - it < MISS_TTL_MS) return null }
@@ -183,5 +183,9 @@ class Identify(private val ctx: Context, private val book: BankBook, private val
         )
     }
 
-    private companion object { const val MISS_TTL_MS = 30_000L }
+    companion object {
+        private const val MISS_TTL_MS = 30_000L
+        /** Ключ кеша контактов: короткий номер с «+» и без — разные номера («+900» и «900»). */
+        fun cacheKey(raw: String): String = Numbers.key(raw).let { k -> if (k.length <= 6 && raw.trim().startsWith("+")) "+$k" else k }
+    }
 }

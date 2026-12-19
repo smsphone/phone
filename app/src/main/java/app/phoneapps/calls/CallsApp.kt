@@ -84,6 +84,7 @@ class CallsApp : Application() {
         scope.launch { app.phoneapps.calls.smart.NumPlan.lookup("+74950000000") }
         if (!BuildConfig.DEMO) scope.launch { app.phoneapps.calls.data.AvatarImport.run(this@CallsApp) }
         // «Компьютер» переехал в «Сообщения»: один раз убрать его старые данные из звонилки.
+        // Старый «Компьютер» звонилки (до 0.12): перенос — сразу, отключение на сервере — в фоне (LegacyPc).
         scope.launch { app.phoneapps.calls.peer.LegacyPc.cleanup(this@CallsApp) }
         // Книга контактов изменилась (новый, переименованный, удалённый): кеш опознавания устарел.
         if (!BuildConfig.DEMO) runCatching {

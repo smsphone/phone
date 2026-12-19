@@ -68,4 +68,10 @@ class NumbersTest {
         val u = Screening.decide("+79991234567", false, false, null, null, true, false, false)
         assertFalse(u.silence)
     }
+
+    @Test fun contactCacheKeepsPlusForShortNumbers() {
+        assertEquals("+900", Identify.cacheKey("+900"))
+        assertEquals("900", Identify.cacheKey("900"))
+        assertEquals(Identify.cacheKey("+7 000 000-01-01"), Identify.cacheKey("8 000 000 01 01"))
+    }
 }

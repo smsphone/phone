@@ -13,9 +13,11 @@ import kotlinx.coroutines.withContext
  * Разовый импорт фото, положенных в личную папку приложения (Android/data/…/files/avatars_import,
  * имя файла — цифры номера). Фото уходит в хранилище приложения и в контакт телефона, если у контакта
  * своего фото нет. После обработки файл удаляется: в папке ничего не остаётся. В APK фото не попадают.
+ * Работает только при включённой настройке «Записывать фото в контакт телефона»; выключена — файлы ждут в папке.
  */
 object AvatarImport {
     suspend fun run(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!app.phoneapps.calls.Graph.settings.current().photosToContacts) return@withContext 0
         val dir = ctx.getExternalFilesDir("avatars_import") ?: return@withContext 0
         val files = dir.listFiles { f -> f.isFile && f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }.orEmpty()
         if (files.isEmpty()) return@withContext 0
@@ -27,7 +29,8 @@ object AvatarImport {
                 val bytes = f.readBytes()
                 val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching
                 AvatarStore.save(key, bmp, manual = false)
-                contactId(ctx, f.nameWithoutExtension.filter(Char::isDigit))?.let { id ->
+                // Настройку могли выключить во время импорта: в контакты телефона пишем, только пока она включена.
+                if (app.phoneapps.calls.Graph.settings.current().photosToContacts) contactId(ctx, f.nameWithoutExtension.filter(Char::isDigit))?.let { id ->
                     val owned = AvatarStore.entry(key)?.sysPhotoId
                     writer.setPhoto(id, bytes, keepForeign = true, ownedPhotoId = owned)?.let { AvatarStore.setSysPhotoId(key, it) }
                 }

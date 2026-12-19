@@ -18,6 +18,25 @@ object Numbers {
     }
 
     fun isWithheld(raw: String?) = raw.isNullOrBlank() || key(raw).isEmpty()
+
+    /**
+     * Номер из чужой ссылки tel: или намерения «Набрать»: остаются только цифры и + * # , ;
+     * (паузы p и w — как , и ;). Пробелы, буквы, невидимые символы направления текста и управляющие символы убираются.
+     */
+    fun cleanDial(raw: String?): String = buildString {
+        for (ch in raw.orEmpty()) when {
+            ch in '0'..'9' || ch in "+*#,;" -> append(ch)
+            ch.isDigit() -> append('0' + ch.digitToInt()) // цифры других письменностей — обычными
+            ch == 'p' || ch == 'P' -> append(',')
+            ch == 'w' || ch == 'W' -> append(';')
+        }
+    }
+
+    /** Номер и добавочная часть, которую модем наберёт сам после соединения (с первой , или ;). */
+    fun splitPostDial(n: String): Pair<String, String> {
+        val cut = n.indexOfFirst { it == ',' || it == ';' }
+        return if (cut < 0) n to "" else n.substring(0, cut) to n.substring(cut)
+    }
     fun isShort(raw: String?) = key(raw).length in 1..6 && !raw.orEmpty().trim().startsWith("+")
 
     /** Полный технический вид: «+7 999 123-45-67», «900», «+900». */

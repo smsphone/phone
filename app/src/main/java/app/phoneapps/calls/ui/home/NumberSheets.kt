@@ -52,10 +52,14 @@ internal fun DialSheet(start: String, onDismiss: () -> Unit) {
     }.value
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Всё после , или ; модем наберёт сам после соединения — показываем это отдельной строкой, чтобы было видно до звонка.
+            val (main, post) = Numbers.splitPostDial(num)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(num.ifEmpty { " " }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(main.ifEmpty { " " }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f), maxLines = 2)
                 IconButton(onClick = { num = num.dropLast(1) }, enabled = num.isNotEmpty()) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Backspace, "Стереть") }
             }
+            if (post.isNotEmpty()) Text("После соединения наберёт ещё: $post", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
             if (info != null && (info.contactName != null || info.bank != null || info.lookalikeOf != null || info.plan != null ||
                     info.db?.results?.any { it.status == app.phoneapps.calls.smart.SourceStatus.FOUND } == true))
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -44,6 +44,14 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Новый контакт с номером: extra "phone", "hidden" — скрытый (только в звонилке). */
         const val ACTION_ADD_CONTACT = "app.phoneapps.calls.ADD_CONTACT"
+        /** Ключ процесса: «hidden» действует только с ним, чужое приложение его не знает. */
+        private val TOKEN = java.util.UUID.randomUUID().toString()
+        private const val EXTRA_TOKEN = "token"
+
+        /** Намерение «Новый контакт» изнутри звонилки; скрытый — с ключом процесса. */
+        fun addContactIntent(ctx: android.content.Context, phone: String, hidden: Boolean): Intent =
+            Intent(ctx, MainActivity::class.java).setAction(ACTION_ADD_CONTACT).putExtra("phone", phone)
+                .apply { if (hidden) putExtra("hidden", true).putExtra(EXTRA_TOKEN, TOKEN) }
         const val EXTRA_TAB = "open_tab"
         /** Из уведомления «Доступно обновление»: открыть Настройки → Обновления. */
         const val EXTRA_UPDATES = "open_updates"
@@ -71,10 +79,17 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { app.phoneapps.calls.update.Updater.uiVisible = false; super.onPause() }
 
     private fun handle(i: Intent?) {
-        if (i?.action == Intent.ACTION_DIAL || i?.action == Intent.ACTION_VIEW) dialNumber.value = i.data?.schemeSpecificPart.orEmpty()
+        // Номер из чужой ссылки: только tel:, только цифры и + * # , ; (невидимые и управляющие символы убираются).
+        if ((i?.action == Intent.ACTION_DIAL || i?.action == Intent.ACTION_VIEW) && (i.data == null || i.data?.scheme == "tel"))
+            dialNumber.value = app.phoneapps.calls.smart.Numbers.cleanDial(i.data?.schemeSpecificPart)
         i?.getStringExtra(EXTRA_TAB)?.let { openTab.value = it }
         if (i?.getBooleanExtra(EXTRA_UPDATES, false) == true) openTab.value = "SETTINGS_UPDATES"
-        if (i?.action == ACTION_ADD_CONTACT) i.getStringExtra("phone")?.takeIf { it.isNotBlank() }?.let { addContact.value = it to i.getBooleanExtra("hidden", false) }
+        if (i?.action == ACTION_ADD_CONTACT) i.getStringExtra("phone")?.takeIf { it.isNotBlank() }?.let { phone ->
+            val hidden = i.getBooleanExtra("hidden", false)
+            // Скрытый контакт — только из самой звонилки: без ключа процесса такой запрос не открываем.
+            if (hidden && i.getStringExtra(EXTRA_TOKEN) != TOKEN) return@let
+            addContact.value = phone to hidden
+        }
     }
 }
 

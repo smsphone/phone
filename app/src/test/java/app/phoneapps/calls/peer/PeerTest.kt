@@ -24,6 +24,24 @@ class PeerTest {
         assertNull(Dialable.normalize(null))
     }
 
+    @Test fun emergencyNumbersKnown() {
+        assertTrue(Dialable.knownEmergency("112"))
+        assertTrue(Dialable.knownEmergency("+112"))
+        assertTrue(Dialable.knownEmergency("911"))
+        assertFalse(Dialable.knownEmergency("+70000000101"))
+        assertFalse(Dialable.knownEmergency("1120"))
+    }
+
+    @Test fun dialRateLimited() {
+        val g = RateGate(30_000)
+        assertTrue(g.pass(1_000))
+        assertFalse(g.pass(1_001))
+        assertFalse(g.pass(30_999))
+        assertTrue(g.pass(31_000))
+        assertFalse(g.pass(31_000))
+        assertTrue(RateGate(30_000).pass(0))
+    }
+
     @Test fun signersFailClosed() {
         assertTrue(Updater.sameSigners(setOf("ab"), setOf("ab")))
         assertFalse(Updater.sameSigners(setOf("ab"), setOf("cd")))

@@ -21,8 +21,8 @@ android {
         targetSdk = 35
         // TDLib (имена из Telegram) весит ~22 МБ на ABI: только arm64-v8a. Для эмулятора добавить "x86_64".
         ndk { abiFilters += listOf("arm64-v8a") }
-        versionCode = 37
-        versionName = "0.12.2"
+        versionCode = 38
+        versionName = "0.12.3"
         // Откуда «Телефон» берёт свои обновления: GitHub-репозиторий «владелец/имя» (gradle.properties: updateRepo=...).
         buildConfigField("String", "UPDATE_REPO", "\"" + (project.findProperty("updateRepo")?.toString() ?: "") + "\"")
     }

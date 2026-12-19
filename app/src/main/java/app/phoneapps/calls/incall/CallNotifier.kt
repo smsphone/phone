@@ -111,8 +111,9 @@ object CallNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // Перезвонить и написать — только одному известному номеру (не скрытому).
         val one = count <= 1 && number.isNotBlank() && !info.withheld
-        val call = if (one) PendingIntent.getActivity(ctx, 13, Intent(Intent.ACTION_CALL, android.net.Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
+        // «Перезвонить» — через свой приёмник (он не экспортирован), а не неявным ACTION_CALL.
+        val call = if (one) PendingIntent.getBroadcast(ctx, 13, Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.CALLBACK)
+            .putExtra(CallActionReceiver.EXTRA_NUMBER, number), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
         val sms = if (one) PendingIntent.getActivity(ctx, 14, Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
         post(ctx, ID_MISSED, NotificationCompat.Builder(ctx, CH_MISSED).setSmallIcon(R.drawable.ic_stat_call)

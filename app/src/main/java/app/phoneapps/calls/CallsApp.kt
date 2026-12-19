@@ -82,6 +82,7 @@ class CallsApp : Application() {
         scope.launch { app.phoneapps.calls.smart.PhoneDb.lookup("+74950000000") }
         // Реестр нумерации грузим заранее в фоне, чтобы первый звонок не ждал чтения файла.
         scope.launch { app.phoneapps.calls.smart.NumPlan.lookup("+74950000000") }
+        // Фото из папки avatars_import пишутся и в контакты телефона — только при включённой настройке (проверка в AvatarImport).
         if (!BuildConfig.DEMO) scope.launch { app.phoneapps.calls.data.AvatarImport.run(this@CallsApp) }
         // «Компьютер» переехал в «Сообщения»: один раз убрать его старые данные из звонилки.
         // Старый «Компьютер» звонилки (до 0.12): перенос — сразу, отключение на сервере — в фоне (LegacyPc).

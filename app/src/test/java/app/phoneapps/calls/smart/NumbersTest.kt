@@ -10,6 +10,24 @@ import java.io.File
 class NumbersTest {
     private val book = BankBook(File("src/main/assets/bank_official.json").readText())
 
+    @Test fun dialInputCleaned() {
+        assertEquals("+70000000101", Numbers.cleanDial("+7 (000) 000-01-01"))
+        assertEquals("*100#", Numbers.cleanDial("*100#"))
+        // Невидимые символы направления текста, управляющие и буквы не проходят.
+        assertEquals("+70000000101", Numbers.cleanDial("\u202E+7000\u200F0000\u2066101\u0000\n"))
+        assertEquals("112", Numbers.cleanDial("1a1b2"))
+        assertEquals("123,45;6", Numbers.cleanDial("123p45w6"))
+        assertEquals("0123", Numbers.cleanDial("\u0660\u0661\u0662\u0663"))
+        assertEquals("", Numbers.cleanDial(null))
+    }
+
+    @Test fun postDialSplit() {
+        assertEquals("+70000000101" to "", Numbers.splitPostDial("+70000000101"))
+        assertEquals("+70000000101" to ",,123#", Numbers.splitPostDial("+70000000101,,123#"))
+        assertEquals("900" to ";1", Numbers.splitPostDial("900;1"))
+        assertEquals("" to ",1", Numbers.splitPostDial(",1"))
+    }
+
     @Test fun keyNormalizes() {
         assertEquals(Numbers.key("+7 (999) 123-45-67"), Numbers.key("89991234567"))
         assertEquals("900", Numbers.key("900"))

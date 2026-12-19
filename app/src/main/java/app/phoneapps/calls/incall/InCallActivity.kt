@@ -174,7 +174,24 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
     val noteKey = if (c.info.withheld) "" else Numbers.key(c.info.raw)
     var note by remember(noteKey) { mutableStateOf(CallNotes.get(ctx, noteKey)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(c.state) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    // Экран заблокирован: текст заметки скрыт, правка заметки и «Завершить и заглушить» — только после разблокировки.
+    val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+    var locked by remember { mutableStateOf(km?.isKeyguardLocked == true) }
+    fun unlocked(action: () -> Unit) {
+        if (km?.isKeyguardLocked != true) { locked = false; action(); return }
+        val activity = ctx.findActivity() ?: return
+        km.requestDismissKeyguard(activity, object : android.app.KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() { locked = false; action() }
+        })
+    }
+    LaunchedEffect(c.state) {
+        while (true) {
+            now = System.currentTimeMillis()
+            locked = km?.isKeyguardLocked == true
+            if (locked) noteEdit = false
+            delay(1000)
+        }
+    }
 
     // Фон — мягкий градиент в цвет контакта (своё оформление) или в цвет темы; подделка под банк — красноватый.
     val look = if (c.info.withheld) null else rememberLook(Numbers.key(c.info.raw))
@@ -214,10 +231,10 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
             // Своя заметка к номеру — видна при каждом звонке с него.
             if (note.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Surface(color = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { noteEdit = true }) {
+                Surface(color = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { unlocked { noteEdit = true } }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.EditNote, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                        Text(note, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.EditNote, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                        Text(if (locked) "Есть заметка. Разблокируйте телефон, чтобы её увидеть" else note, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -318,7 +335,7 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                     else Toggle(if (c.state == Call.STATE_HOLDING) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, if (c.state == Call.STATE_HOLDING) "Вернуть" else "Удержание",
                         c.state == Call.STATE_HOLDING, enabled = c.canHold && canTalk) { c.doHold(c.state != Call.STATE_HOLDING) }
                 }
-                Cell { Toggle(Icons.Outlined.EditNote, "Заметка", note.isNotBlank()) { noteEdit = true } }
+                Cell { Toggle(Icons.Outlined.EditNote, "Заметка", note.isNotBlank()) { unlocked { noteEdit = true } } }
                 Cell { Box {
                     Toggle(Icons.Outlined.MoreHoriz, "Ещё", more) { more = true }
                     DropdownMenu(more, { more = false }) {
@@ -367,16 +384,23 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
         text = { Text("Звонок завершится, а номер попадёт в «Тихие»: дальше он будет звонить без звука. Вернуть можно на вкладке «Тихие».") },
         confirmButton = { TextButton(onClick = {
             fraudAsk = false
-            if (c.call != null) { val k = Numbers.key(c.info.raw); val raw = c.info.raw; Graph.scope.launch { runCatching { Graph.store.hide(k, raw) } } }
-            c.doHangup()
+            unlocked {
+                if (c.call != null) { val k = Numbers.key(c.info.raw); val raw = c.info.raw; Graph.scope.launch { runCatching { Graph.store.hide(k, raw) } } }
+                c.doHangup()
+            }
         }) { Text("Завершить и заглушить", color = cs.error) } },
         dismissButton = { TextButton(onClick = { fraudAsk = false }) { Text("Отмена") } })
 }
 
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun addContact(ctx: android.content.Context, c: UiCall, hidden: Boolean) {
     if (c.call == null) return
-    runCatching { ctx.startActivity(Intent(ctx, app.phoneapps.calls.MainActivity::class.java).setAction(app.phoneapps.calls.MainActivity.ACTION_ADD_CONTACT)
-        .putExtra("phone", c.info.raw).putExtra("hidden", hidden).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { ctx.startActivity(app.phoneapps.calls.MainActivity.addContactIntent(ctx, c.info.raw, hidden).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Как сеть передаёт голос. Кодек выбирают модем и оператор; приложение его только показывает. */

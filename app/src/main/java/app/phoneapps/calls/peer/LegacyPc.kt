@@ -1,5 +1,6 @@
 package app.phoneapps.calls.peer
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.job.JobInfo
 import android.app.job.JobParameters
@@ -9,6 +10,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Base64
 import app.phoneapps.calls.BuildConfig
+import app.phoneapps.calls.R
+import androidx.core.app.NotificationCompat
 import app.phoneapps.calls.screen.MissedCallReceiver
 import org.json.JSONObject
 import java.io.File
@@ -38,8 +41,9 @@ import javax.net.ssl.SSLSocketFactory
  *   зашифрованным /api/v1/unpair старым ключом (не дольше 30 секунд на адрес, вместе с DNS и соединением).
  *   Старый телефон часто — владелец сервера, и пока он там числится, управлять телефонами с другого нельзя.
  *   Поэтому при неудаче (сервер выключен, другая сеть, 421) ключ НЕ стираем: задача повторяется с нарастающей
- *   паузой. Сервер ответил 200 или 401 auth (он этот телефон уже не знает) — стираем ключ и адреса. Через 30 дней неудач сдаёмся и стираем всё равно:
- *   на сервере права к тому времени сами перейдут к другому телефону, а вручную есть tools/devices.js.
+ *   паузой. Сервер ответил 200 или 401 auth (он этот телефон уже не знает) — стираем ключ и адреса.
+ *   Через 30 дней неудач сдаёмся: сервер сам права не передаёт, поэтому один раз показываем уведомление, как
+ *   отключить старый телефон на сервере (tools/devices.js remove <id>), и только потом стираем ключ.
  */
 object LegacyPc {
     private const val OLD_PREFS = "pc_link"
@@ -49,6 +53,8 @@ object LegacyPc {
     internal const val JOB_ID = 7303
     private const val GIVE_UP_MS = 30L * 24 * 3600_000
     private const val ATTEMPT_MS = 30_000L
+    private const val NOTICE_CHANNEL = "pc_legacy"
+    private const val NOTICE_ID = 7304
 
     /** Быстрая часть: безопасно звать из любого потока и сколько угодно раз. */
     @Synchronized
@@ -114,8 +120,21 @@ object LegacyPc {
             if (done || removed(ctx)) return true
         }
         val since = old.getLong("unpair_since", 0).takeIf { it > 0 } ?: System.currentTimeMillis()
-        if (System.currentTimeMillis() - since > GIVE_UP_MS) { wipe(ctx); return true }
+        if (System.currentTimeMillis() - since > GIVE_UP_MS) { giveUpNotice(ctx, cred.device); wipe(ctx); return true }
         return false
+    }
+
+    /** Один раз (ключ сразу после этого стирается): сервер всё ещё числит старый телефон, убрать его можно только там. */
+    private fun giveUpNotice(ctx: Context, device: String) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(NOTICE_CHANNEL, "Связь с компьютером", NotificationManager.IMPORTANCE_DEFAULT))
+        val text = "На сервере выполните: node tools/devices.js remove $device"
+        runCatching {
+            nm.notify(NOTICE_ID, NotificationCompat.Builder(ctx, NOTICE_CHANNEL).setSmallIcon(R.drawable.ic_stat_call)
+                .setContentTitle("Старая связь с компьютером не отключена").setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText("Старая связь с компьютером не отключена. $text"))
+                .setAutoCancel(true).build())
+        } // нет разрешения на уведомления — SecurityException не роняет задачу
     }
 
     @Synchronized

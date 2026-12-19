@@ -176,6 +176,8 @@
             android:exported="true"
             android:permission="app.phoneapps.calls.permission.NUMBER_INFO" />
         <service android:name=".update.UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Отключение старого «Компьютера» звонилки на сервере (до 0.12), с повтором: см. peer/LegacyPc.kt. -->
+        <service android:name=".peer.LegacyPcJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
     </application>
 </manifest>

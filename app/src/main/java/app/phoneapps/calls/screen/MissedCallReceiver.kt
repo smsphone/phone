@@ -20,6 +20,8 @@ class MissedCallReceiver : BroadcastReceiver() {
         /** id последней записи журнала, ушедшей на компьютер (повтор уведомления после перезагрузки не дублирует её). */
         const val MISSED_PREFS = "pc_events"
         const val MISSED_SENT_ID = "missed_sent_id"
+        /** Замок на чтение → отправку → запись MISSED_SENT_ID (один на процесс). */
+        private val sendLock = Any()
     }
 
     override fun onReceive(ctx: Context, i: Intent) {
@@ -43,12 +45,16 @@ class MissedCallReceiver : BroadcastReceiver() {
                 // На компьютер (через «Сообщения») — каждый новый пропущенный, с пометкой, если он был тихим или «сбросили сразу».
                 // Telecom повторяет это уведомление после перезагрузки: отправляем только записи журнала новее уже отправленных.
                 // Отметка «отправлен» — только после того, как «Сообщения» приняли событие (здесь же, до finish()).
-                latestMissed(ctx)?.let { (id, at) ->
-                    val pf = ctx.getSharedPreferences(MISSED_PREFS, Context.MODE_PRIVATE)
-                    if (id > pf.getLong(MISSED_SENT_ID, 0)) {
-                        val sent = app.phoneapps.calls.peer.CallEvents.missed(ctx, number, at,
-                            when { flash -> "сбросили сразу"; silenced -> "был без звука"; count > 1 -> "пропущенных: $count"; else -> null })
-                        if (sent) pf.edit().putLong(MISSED_SENT_ID, maxOf(id, pf.getLong(MISSED_SENT_ID, 0))).commit()
+                // Два уведомления подряд обрабатываются в двух потоках: прочитать номер, отправить и записать — под одним
+                // замком на весь процесс, иначе оба увидят старый номер и пропущенный уйдёт на ПК дважды.
+                synchronized(sendLock) {
+                    latestMissed(ctx)?.let { (id, at) ->
+                        val pf = ctx.getSharedPreferences(MISSED_PREFS, Context.MODE_PRIVATE)
+                        if (id > pf.getLong(MISSED_SENT_ID, 0)) {
+                            val sent = app.phoneapps.calls.peer.CallEvents.missed(ctx, number, at,
+                                when { flash -> "сбросили сразу"; silenced -> "был без звука"; count > 1 -> "пропущенных: $count"; else -> null })
+                            if (sent) pf.edit().putLong(MISSED_SENT_ID, maxOf(id, pf.getLong(MISSED_SENT_ID, 0))).commit()
+                        }
                     }
                 }
             } finally { pending.finish() }

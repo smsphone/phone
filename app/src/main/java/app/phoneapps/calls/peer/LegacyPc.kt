@@ -1,17 +1,17 @@
 package app.phoneapps.calls.peer
 
 import android.app.NotificationManager
+import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
 import android.content.Context
 import android.util.Base64
-import app.phoneapps.calls.Graph
+import app.phoneapps.calls.BuildConfig
 import app.phoneapps.calls.screen.MissedCallReceiver
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -19,10 +19,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 import java.security.SecureRandom
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * До версии 0.12 «Компьютер» жил в звонилке. Теперь он в «Сообщениях»: один раз после обновления
@@ -31,16 +34,21 @@ import javax.crypto.spec.SecretKeySpec
  * Два шага:
  * - migrate — сразу и синхронно (его зовёт и приёмник пропущенных): переносим номер последнего отправленного
  *   пропущенного (больший из старого и нового), отменяем старую задачу, удаляем очереди и канал;
- * - cleanup — в фоне: старый телефон ещё числится на сервере, поэтому пробуем отключить его там
- *   (зашифрованный /api/v1/unpair старым ключом, не дольше 8 секунд), потом стираем старые ключ и адреса.
- *   Сервер недоступен — всё равно стираем: на сервере старый телефон можно отключить из браузера.
+ * - cleanup — ставит задачу JobScheduler (LegacyPcJob, нужна сеть): она отключает старый телефон на сервере
+ *   зашифрованным /api/v1/unpair старым ключом (не дольше 8 секунд на попытку, вместе с DNS и соединением).
+ *   Старый телефон часто — владелец сервера, и пока он там числится, управлять телефонами с другого нельзя.
+ *   Поэтому при неудаче (сервер выключен, другая сеть, 421) ключ НЕ стираем: задача повторяется с нарастающей
+ *   паузой. Сервер ответил 200 — стираем ключ и адреса. Через 30 дней неудач сдаёмся и стираем всё равно:
+ *   на сервере права к тому времени сами перейдут к другому телефону, а вручную есть tools/devices.js.
  */
 object LegacyPc {
     private const val OLD_PREFS = "pc_link"
     private const val OLD_SEND_JOB = 7301
     private const val OLD_CHANNEL = "pc_remote"
     private const val UNPAIR = "/api/v1/unpair"
-    private val running = AtomicBoolean(false)
+    internal const val JOB_ID = 7303
+    private const val GIVE_UP_MS = 30L * 24 * 3600_000
+    private const val ATTEMPT_MS = 8_000L
 
     /** Быстрая часть: безопасно звать из любого потока и сколько угодно раз. */
     @Synchronized
@@ -58,31 +66,71 @@ object LegacyPc {
         flags.edit().putBoolean("pc_migrated", true).commit()
     }
 
-    /** Полная уборка; сеть — в фоне, старт приложения не ждёт. */
+    /** При запуске приложения: перенос и, если старый ключ ещё есть, задача отключения на сервере. */
     fun cleanup(ctx: Context) {
+        if (BuildConfig.DEMO) return
         val app = ctx.applicationContext
         migrate(app)
-        val flags = app.getSharedPreferences("migrations", Context.MODE_PRIVATE)
-        if (flags.getBoolean("pc_removed", false) || !running.compareAndSet(false, true)) return
-        Graph.scope.launch(Dispatchers.IO) {
-            try {
-                val old = app.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
-                val key = old.getString("key", null)?.let { runCatching { unb64(it) }.getOrNull() }
-                val device = old.getString("device", null)
-                val urls = listOfNotNull(old.getString("url_lan", null), old.getString("url_vpn", null)).filter { it.isNotEmpty() }
-                if (key != null && key.size == 32 && device != null) {
-                    withTimeoutOrNull(8_000) { for (u in urls) if (runCatching { unpair(u, device, key) }.getOrDefault(false)) break }
-                }
-                old.edit().clear().commit()
-                app.deleteSharedPreferences(OLD_PREFS)
-                flags.edit().putBoolean("pc_removed", true).apply()
-            } finally { running.set(false) }
-        }
+        if (removed(app)) return
+        val old = app.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
+        if (credentials(old) == null) { wipe(app); return } // отключать на сервере нечего
+        if (old.getLong("unpair_since", 0) == 0L) old.edit().putLong("unpair_since", System.currentTimeMillis()).commit()
+        val js = app.getSystemService(JobScheduler::class.java) ?: return
+        if (js.getPendingJob(JOB_ID) != null) return
+        js.schedule(JobInfo.Builder(JOB_ID, ComponentName(app, LegacyPcJob::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setBackoffCriteria(5 * 60_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+            .build())
     }
 
-    /** Старый конверт phonepc1: {"d", "n", "c"}, AES-256-GCM с AAD «phonepc1 <путь>», внутри {"ts"}. true — сервер ответил 200. */
+    private fun removed(ctx: Context) = ctx.getSharedPreferences("migrations", Context.MODE_PRIVATE).getBoolean("pc_removed", false)
+
+    private class Old(val key: ByteArray, val device: String, val urls: List<String>)
+
+    private fun credentials(old: android.content.SharedPreferences): Old? {
+        val key = old.getString("key", null)?.let { runCatching { unb64(it) }.getOrNull() }?.takeIf { it.size == 32 } ?: return null
+        val device = old.getString("device", null) ?: return null
+        val urls = listOfNotNull(old.getString("url_lan", null), old.getString("url_vpn", null)).filter { it.isNotEmpty() }
+        return if (urls.isEmpty()) null else Old(key, device, urls)
+    }
+
+    /**
+     * Одна попытка (из LegacyPcJob, не на главном потоке). true — с этим покончено (сервер забыл телефон, ключа нет
+     * или прошло 30 дней), false — повторить позже.
+     */
+    internal fun attempt(ctx: Context): Boolean {
+        if (removed(ctx)) return true
+        val old = ctx.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
+        val cred = credentials(old) ?: run { wipe(ctx); return true }
+        // Весь обход адресов — с одним общим сроком: DNS и connect у Java сроку не подчиняются, поэтому работа идёт
+        // в отдельном потоке, а по истечении срока мы её бросаем (поток сам доживёт до своих таймаутов).
+        val ok = withDeadline(ATTEMPT_MS) { cred.urls.any { u -> runCatching { unpair(u, cred.device, cred.key) }.getOrDefault(false) } } == true
+        val since = old.getLong("unpair_since", 0).takeIf { it > 0 } ?: System.currentTimeMillis()
+        if (ok || System.currentTimeMillis() - since > GIVE_UP_MS) { wipe(ctx); return true }
+        return false
+    }
+
+    private fun wipe(ctx: Context) {
+        ctx.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        ctx.deleteSharedPreferences(OLD_PREFS)
+        ctx.getSharedPreferences("migrations", Context.MODE_PRIVATE).edit().putBoolean("pc_removed", true).commit()
+    }
+
+    private fun <T> withDeadline(ms: Long, block: () -> T): T? {
+        val out = AtomicReference<T?>()
+        val t = Thread({ runCatching { out.set(block()) } }, "legacy-pc").apply { isDaemon = true; start() }
+        t.join(ms)
+        return out.get()
+    }
+
+    /**
+     * Старый конверт phonepc1: {"d", "n", "c"}, AES-256-GCM с AAD «phonepc1 <путь>», внутри {"ts"}. true — сервер ответил 200.
+     * Имя сервера проверяется один раз, и соединение идёт именно на проверенный адрес (иначе ответ DNS мог бы
+     * смениться между проверкой и соединением). Для https имя остаётся для SNI и проверки сертификата.
+     */
     private fun unpair(base: String, device: String, key: ByteArray): Boolean {
         val url = URL(base + UNPAIR)
+        if (url.protocol != "http" && url.protocol != "https") return false
         val addrs = InetAddress.getAllByName(url.host.trim('[', ']'))
         // Только свой сервер в домашней сети или VPN, как и раньше.
         if (addrs.isEmpty() || addrs.any { !(it is Inet4Address || it is Inet6Address) || !privateIp(it.address) }) return false
@@ -91,34 +139,34 @@ object LegacyPc {
             init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce)); updateAAD("phonepc1 $UNPAIR".toByteArray())
         }.doFinal(JSONObject().put("ts", System.currentTimeMillis()).toString().toByteArray())
         val body = JSONObject().put("d", device).put("n", b64(nonce)).put("c", b64(c)).toString().toByteArray()
-        return if (url.protocol == "https") httpsPost(url, body, device) else plainPost(url, addrs[0], body, device)
-    }
-
-    private fun httpsPost(url: URL, body: ByteArray, device: String): Boolean {
-        val c = url.openConnection() as HttpURLConnection
-        return try {
-            c.connectTimeout = 3000; c.readTimeout = 3000; c.requestMethod = "POST"; c.doOutput = true; c.instanceFollowRedirects = false
-            c.setFixedLengthStreamingMode(body.size)
-            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("X-Phonepc-Device", device)
-            c.outputStream.use { it.write(body) }
-            c.responseCode == 200
-        } finally { c.disconnect() }
+        return post(url, addrs[0], body, device)
     }
 
     /**
-     * Старый адрес в домашней сети — обычный HTTP, а HttpURLConnection звонилке открытый HTTP больше не разрешает
-     * (network_security_config). Один запрос к уже проверенному частному адресу пишем в сокет сами.
+     * Один запрос к уже проверенному адресу, сокет пишем сами: HttpURLConnection сам заново разрешил бы имя,
+     * а открытый HTTP звонилке не разрешён (network_security_config). https — TLS поверх этого сокета, с SNI
+     * и проверкой сертификата по имени сервера (как у HttpsURLConnection).
      */
-    private fun plainPost(url: URL, addr: InetAddress, body: ByteArray, device: String): Boolean {
-        val port = if (url.port > 0) url.port else 80
-        Socket().use { s ->
-            s.connect(InetSocketAddress(addr, port), 3000); s.soTimeout = 3000
-            val host = url.host + (if (url.port > 0) ":${url.port}" else "")
-            val head = "POST ${url.path} HTTP/1.1\r\nHost: $host\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\n" +
-                "X-Phonepc-Device: $device\r\nConnection: close\r\n\r\n"
-            s.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
-            val status = s.getInputStream().bufferedReader().readLine().orEmpty()
-            return status.split(' ').getOrNull(1) == "200"
+    private fun post(url: URL, addr: InetAddress, body: ByteArray, device: String): Boolean {
+        val tls = url.protocol == "https"
+        val port = if (url.port > 0) url.port else if (tls) 443 else 80
+        val host = url.host.trim('[', ']')
+        val raw = Socket()
+        raw.use {
+            raw.connect(InetSocketAddress(addr, port), 3000); raw.soTimeout = 3000
+            val s: Socket = if (!tls) raw else {
+                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
+                ssl.startHandshake()
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) return false
+                ssl
+            }
+            s.use {
+                val head = "POST ${url.path} HTTP/1.1\r\nHost: ${url.host}${if (url.port > 0) ":${url.port}" else ""}\r\n" +
+                    "Content-Type: application/json\r\nContent-Length: ${body.size}\r\nX-Phonepc-Device: $device\r\nConnection: close\r\n\r\n"
+                s.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
+                val status = s.getInputStream().bufferedReader().readLine().orEmpty()
+                return status.split(' ').getOrNull(1) == "200"
+            }
         }
     }
 
@@ -134,4 +182,16 @@ object LegacyPc {
 
     private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
     private fun unb64(s: String) = Base64.decode(s.trimEnd('='), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+}
+
+/** Повтор отключения старого «Компьютера» на сервере (см. LegacyPc): сеть есть — пробуем, неудача — пауза растёт. */
+class LegacyPcJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            val done = runCatching { LegacyPc.attempt(applicationContext) }.getOrDefault(false)
+            jobFinished(params, !done)
+        }.start()
+        return true
+    }
+    override fun onStopJob(params: JobParameters) = true
 }

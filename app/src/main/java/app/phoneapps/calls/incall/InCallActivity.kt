@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
@@ -206,9 +208,13 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
     val waiting = c.state == Call.STATE_RINGING || c.state == Call.STATE_DIALING || c.state == Call.STATE_CONNECTING
     Box(Modifier.fillMaxSize().background(cs.surfaceContainerLowest)) {
     CallBackdrop(c, look, waiting)
-    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Крупный шрифт или масштаб экрана, невысокий экран: без большой аватарки и с меньшими отступами,
+    // а сведения о звонке прокручиваются — кнопки снизу и «Завершить» всегда целиком на экране.
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 680 || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = if (compact) 8.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         if (others.isNotEmpty()) OtherCalls(others)
-        Spacer(Modifier.height(if (keypad) 8.dp else 28.dp))
+        Spacer(Modifier.height(if (keypad || compact) 8.dp else 28.dp))
         val active = c.state == Call.STATE_ACTIVE && c.connectedAt > 0
         AnimatedContent(stateText(c) ?: "Разговор", transitionSpec = { (fadeIn(tween(250)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(150)) }, label = "state") { s ->
             Text(s, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
@@ -218,8 +224,8 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
         if (active && c.call != null) qualityText(c)?.let { q ->
             Text(q, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { quality = true }.padding(horizontal = 8.dp, vertical = 2.dp))
         }
-        Spacer(Modifier.height(if (keypad) 8.dp else 24.dp))
-        if (!keypad) { PulsingAvatar(c, waiting); Spacer(Modifier.height(20.dp)) }
+        Spacer(Modifier.height(if (keypad || compact) 8.dp else 24.dp))
+        if (!keypad && !compact) { PulsingAvatar(c, waiting); Spacer(Modifier.height(20.dp)) }
         Text(c.info.title, style = if (keypad) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2)
         // Имя из подписи сети, Telegram или YACB задал сам звонящий: пометка сразу под ним.
         c.info.nameNote?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = cs.error, textAlign = TextAlign.Center) }
@@ -255,7 +261,7 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
             else if (c.info.bank != null && c.info.contactName == null && c.state == Call.STATE_ACTIVE) Warning(cs.surfaceContainerHigh, cs.onSurface,
                 "Банк не просит коды из SMS, пароли и переводы «на безопасный счёт». Сомневаетесь — положите трубку и позвоните по номеру с карты.")
         }
-        Spacer(Modifier.weight(1f))
+        }
         if (keypad && c.state != Call.STATE_RINGING) {
             Text(typed.ifEmpty { " " }, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
             Dialpad(Modifier.padding(vertical = 8.dp)) { d -> typed += d; onDigit(d) }
@@ -294,6 +300,7 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
             val unknown = c.info.contactName == null && !c.info.withheld
             // Номер из справочника банка не глушим из звонка: так легко заглушить настоящий банк.
             val canFlag = unknown && (c.info.bank == null || c.info.lookalikeOf != null)
+            val controls: @Composable () -> Unit = {
             // Две строки по три кнопки: шесть кнопок помещаются и при крупном шрифте.
             Row(Modifier.fillMaxWidth()) {
                 Cell { Toggle(if (audio.muted) Icons.Outlined.MicOff else Icons.Outlined.Mic, if (audio.muted) "Без звука" else "Микрофон", audio.muted) { CallState.mute(!audio.muted) } }
@@ -331,7 +338,7 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                     }
                 } }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 20.dp))
             Row(Modifier.fillMaxWidth()) {
                 // Второй звонок на удержании — важнее «Переключить»; само удержание тогда в «Ещё».
                 Cell {
@@ -367,10 +374,26 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                     }
                 } }
             }
-            Spacer(Modifier.height(28.dp))
-            FilledIconButton(onClick = { c.doHangup() }, enabled = !c.ending, modifier = Modifier.size(80.dp).semantics { contentDescription = "Завершить" }, shape = CircleShape,
+            }
+            val hangup: @Composable () -> Unit = {
+            FilledIconButton(onClick = { c.doHangup() }, enabled = !c.ending, modifier = Modifier.size(if (compact) 88.dp else 80.dp).semantics { contentDescription = "Завершить" }, shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = END_RED, contentColor = Color.White, disabledContainerColor = END_RED.copy(alpha = 0.5f), disabledContentColor = Color.White)) {
                 Icon(Icons.Filled.CallEnd, null, Modifier.size(36.dp))
+            }
+            }
+            if (compact) {
+                // Мало места: «Завершить» — главная и выше всех, остальные кнопки открываются по «Кнопки».
+                var showControls by remember(c.call) { mutableStateOf(false) }
+                hangup()
+                TextButton(onClick = { showControls = !showControls }) {
+                    Icon(if (showControls) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (showControls) "Скрыть кнопки" else "Кнопки")
+                }
+                AnimatedVisibility(showControls || keypad) { Column { controls() } }
+            } else {
+                controls()
+                Spacer(Modifier.height(28.dp))
+                hangup()
             }
         }
         }

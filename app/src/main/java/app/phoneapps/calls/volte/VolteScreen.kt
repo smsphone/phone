@@ -3,6 +3,7 @@ package app.phoneapps.calls.volte
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -171,4 +172,6 @@ private fun Hint(t: String) = Text(t, style = MaterialTheme.typography.bodyMediu
 @Composable
 private fun Toggle(title: String, sub: String?, v: Boolean, enabled: Boolean, on: (Boolean) -> Unit) = ListItem(
     headlineContent = { Text(title) }, supportingContent = sub?.let { { Text(it) } },
-    trailingContent = { Switch(checked = v, onCheckedChange = on, enabled = enabled) })
+    // Переключается касанием всей строки, а не только самого переключателя.
+    modifier = Modifier.toggleable(value = v, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = on),
+    trailingContent = { Switch(checked = v, onCheckedChange = null, enabled = enabled) })

@@ -195,7 +195,7 @@
 
         <!-- VoLTE без root через Shizuku (volte/). -->
         <provider
-            android:name="rikka.shizuku.ShizukuProvider"
+            android:name=".volte.VolteShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true"
             android:exported="true"

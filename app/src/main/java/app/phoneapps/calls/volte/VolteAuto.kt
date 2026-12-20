@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Автоматика VoLTE после перезагрузки. Замена настроек оператора временная, поэтому её ставят заново:
- * - Shizuku стал доступен (Volte.init: addBinderReceivedListenerSticky; Shizuku при старте сам будит приложения
+ * - Shizuku стал доступен (VolteShizukuProvider.call и Volte.init: addBinderReceivedListenerSticky; Shizuku при старте сам будит приложения
  *   с разрешением через ShizukuProvider);
  * - BOOT_COMPLETED: попытка сразу (обычно Shizuku ещё не запущен — тогда ничего) и проверка через [NOTICE_DELAY_MS];
  * - CARRIER_CONFIG_CHANGED: только если у выбранной SIM замены нет.
@@ -42,7 +42,7 @@ object VolteAuto {
     private const val CH = "volte"
     private const val NOTE_ID = 7410
     /** Через сколько после загрузки сказать, что Shizuku так и не запустился. */
-    const val NOTICE_DELAY_MS = 10 * 60_000L
+    const val NOTICE_DELAY_MS = 3 * 60_000L
     private const val EXTRA_KIND = "kind"
 
     fun createChannel(ctx: Context) {
@@ -69,7 +69,7 @@ object VolteAuto {
     }
 
     fun cancelAll(ctx: Context) {
-        ctx.getSystemService(JobScheduler::class.java)?.let { js -> js.cancel(JOB_APPLY); js.cancel(JOB_CHECK) }
+        ctx.getSystemService(JobScheduler::class.java)?.let { js -> js.cancel(JOB_APPLY); js.cancel(JOB_CHECK); js.cancel(7312) }
         cancelNotice(ctx)
     }
 
@@ -96,7 +96,9 @@ object VolteAuto {
         val (title, text) = when (st) {
             ShizukuState.NO_PERMISSION -> "VoLTE не включён: нет разрешения Shizuku" to "Откройте «Телефон» → Настройки → Звонки по LTE и разрешите доступ к Shizuku."
             ShizukuState.NOT_INSTALLED -> "VoLTE не включён: нет Shizuku" to "Без Shizuku «Телефон» не может включить VoLTE после перезагрузки."
-            else -> "VoLTE не включён: запустите Shizuku" to "После перезагрузки Shizuku не запущен. Запустите его — VoLTE включится сам."
+            // Shizuku передаёт связь фоновому приложению не всегда (Android держит «Телефон» в фоне привязанным к системе),
+            // поэтому просим открыть «Телефон» касанием уведомления: как только он на экране, VoLTE включается сам.
+            else -> "VoLTE не включён: запустите Shizuku" to "Нажмите «Открыть Shizuku» → «Запустить», затем нажмите на это уведомление — VoLTE включится."
         }
         val b = NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(title).setContentText(text)

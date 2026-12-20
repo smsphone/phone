@@ -42,7 +42,7 @@
         <provider android:name="app.phoneapps.calls.data.NumberInfoProvider" tools:node="remove" />
         <provider android:name="app.phoneapps.calls.peer.DialProvider" tools:node="remove" />
         <service android:name="app.phoneapps.calls.peer.LegacyPcJob" tools:node="remove" />
-        <provider android:name="rikka.shizuku.ShizukuProvider" tools:node="remove" />
+        <provider android:name="app.phoneapps.calls.volte.VolteShizukuProvider" tools:node="remove" />
         <meta-data android:name="moe.shizuku.client.V3_SUPPORT" tools:node="remove" />
         <receiver android:name="app.phoneapps.calls.volte.VolteReceiver" tools:node="remove" />
         <service android:name="app.phoneapps.calls.volte.VolteJob" tools:node="remove" />

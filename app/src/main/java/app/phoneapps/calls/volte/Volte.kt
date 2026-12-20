@@ -86,7 +86,8 @@ object Volte {
     private const val AUTO_MAX_PER_BOOT = 4
 
     private lateinit var app: Context
-    private val prefs: SharedPreferences by lazy { app.getSharedPreferences("volte", Context.MODE_PRIVATE) }
+    const val PREFS = "volte"
+    private val prefs: SharedPreferences by lazy { app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Одно действие за раз: AMS держит одну instrumentation на процесс. */
     private val lock = Mutex()
@@ -99,11 +100,12 @@ object Volte {
         if (!supported) return
         publishPrefs()
         VolteAuto.createChannel(app)
-        // Shizuku запустился (или процесс приложения поднят им же: Shizuku при старте сам передаёт связь
-        // приложениям с разрешением через ShizukuProvider) — если замена пропала, применить заново.
+        // Shizuku передал связь (запустился или поднял процесс приложения): задачу ставим сразу, без корутины —
+        // фоновый процесс могут заморозить раньше, чем она запустится. Нужна ли замена, проверит сама задача.
+        // Главный путь — VolteShizukuProvider.call(): он срабатывает и в замороженном процессе.
         Shizuku.addBinderReceivedListenerSticky {
             refreshShizuku()
-            if (enabled()) scope.launch { if (needsApply(null)) VolteAuto.scheduleApply(app, 0) }
+            if (enabled()) VolteAuto.scheduleApply(app, 0)
         }
         Shizuku.addBinderDeadListener { service = null; bindRequested = false; refreshShizuku() }
         Shizuku.addRequestPermissionResultListener { code, result ->
@@ -197,15 +199,20 @@ object Volte {
     private suspend fun service(): IVolteService {
         idleJob?.cancel()
         service?.let { s -> if (s.asBinder().pingBinder()) return s; service = null; bindRequested = false }
-        val wait = synchronized(this) {
-            if (waiting.isCompleted) waiting = CompletableDeferred()
-            if (!bindRequested) { Shizuku.bindUserService(serviceArgs, connection); bindRequested = true }
-            waiting
+        // Две попытки: после обновления приложения или сразу после запуска Shizuku старая служба
+        // ещё завершается, и первая привязка может не дождаться ответа.
+        repeat(2) { attempt ->
+            val wait = synchronized(this) {
+                if (waiting.isCompleted) waiting = CompletableDeferred()
+                if (!bindRequested) { Shizuku.bindUserService(serviceArgs, connection); bindRequested = true }
+                waiting
+            }
+            try { return withTimeout(BIND_TIMEOUT_MS) { wait.await() } } catch (e: Exception) {
+                bindRequested = false
+                if (attempt == 0) { runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }; delay(1_000) }
+            }
         }
-        return try { withTimeout(BIND_TIMEOUT_MS) { wait.await() } } catch (e: Exception) {
-            bindRequested = false
-            throw IllegalStateException("служба Shizuku не ответила")
-        }
+        throw IllegalStateException("служба Shizuku не ответила")
     }
 
     /** Служба больше не нужна — убрать её процесс (брокер к этому времени уже закончил). */

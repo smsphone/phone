@@ -19,8 +19,6 @@ android {
         applicationId = "app.phoneapps.calls"
         minSdk = 29
         targetSdk = 35
-        // TDLib (имена из Telegram) весит ~22 МБ на ABI: только arm64-v8a. Для эмулятора добавить "x86_64".
-        ndk { abiFilters += listOf("arm64-v8a") }
         versionCode = 42
         versionName = "0.14.0"
         // Откуда «Телефон» берёт свои обновления: GitHub-репозиторий «владелец/имя» (gradle.properties: updateRepo=...).
@@ -64,6 +62,10 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    // Отдельный APK на процессор: arm64-v8a (почти все телефоны) и armeabi-v7a (старые 32-битные). versionCode у них один,
+    // нужный файл обновлялка выбирает по manifest.json (scripts/release.py, update/Updater.kt).
+    // TDLib (имена из Telegram) весит 15–22 МБ на процессор, поэтому общего APK нет. Для эмулятора добавить "x86_64".
+    splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a"); isUniversalApk = false } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

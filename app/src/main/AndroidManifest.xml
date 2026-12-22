@@ -119,6 +119,16 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity="app.phoneapps.calls.incall" />
+        <!-- Простой экран звонка: вместо обычного, если приложение упало во время этого звонка (CrashGuard). -->
+        <activity
+            android:name=".incall.SafeCallActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:taskAffinity="app.phoneapps.calls.incall.safe" />
 
         <service
             android:name=".incall.CallService"
@@ -208,5 +218,14 @@
             </intent-filter>
         </receiver>
         <service android:name=".volte.VolteJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- «Отправить» запись разговора (record/): доступ только к выбранному файлу и только на время отправки. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.recordings"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/recordings_paths" />
+        </provider>
     </application>
 </manifest>

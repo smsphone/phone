@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.phoneapps.calls.data.LogEntry
 import app.phoneapps.calls.data.Recents
 import app.phoneapps.calls.placeCall
@@ -66,6 +67,9 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
     // Звонящий сбросил сразу (прозвенело меньше 2,5 с): не красный «Пропущенный», а серое «Сбросили сразу».
     val flash = e.type == CallLog.Calls.MISSED_TYPE && remember(e.id) { app.phoneapps.calls.incall.FlashCalls.isFlash(ctx, app.phoneapps.calls.smart.Numbers.key(e.number), e.date) }
     val missed = !flash && (e.type == CallLog.Calls.MISSED_TYPE || e.type == CallLog.Calls.REJECTED_TYPE || e.type == CallLog.Calls.BLOCKED_TYPE)
+    // Больше одной SIM — видно, на какую звонили.
+    val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
+    val sim = remember(sims, e.simId) { app.phoneapps.calls.sim.Sims.labelById(e.simId) }
     // Новый пропущенный (ещё не смотрели): строка подсвечена, имя жирное, красная точка.
     val fresh = e.isNew && missed && !e.silencedByScreening
     val (icon, kind, tint) = when {
@@ -83,7 +87,7 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (fresh) { Box(Modifier.size(10.dp).background(cs.error, androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = "Новый" }); Spacer(Modifier.width(8.dp)) }
-                Text(info.title + if (e.count > 1) " (${e.count})" else "", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(info.title + if (e.count > 1) " (${e.count})" else "", maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium, color = if (missed && !e.silencedByScreening) cs.error else cs.onSurface,
                     fontWeight = if (fresh) androidx.compose.ui.text.font.FontWeight.Bold else null)
             }
@@ -95,7 +99,7 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Icon(icon, null, Modifier.size(16.dp), tint = tint)
                     Spacer(Modifier.width(4.dp))
-                    Text(kind + " · " + hhmm.format(Date(e.date)) + (if (e.duration > 0) " · " + dur(e.duration) else ""),
+                    Text(kind + " · " + hhmm.format(Date(e.date)) + (if (e.duration > 0) " · " + dur(e.duration) else "") + (sim?.let { " · $it" } ?: ""),
                         style = MaterialTheme.typography.labelMedium, color = if (tint == cs.error) cs.error else cs.onSurfaceVariant)
                 }
             }

@@ -45,7 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** hidden — скрытый контакт (id отрицательный): хранится только в звонилке. */
-internal data class ContactRow(val id: Long, val name: String, val number: String, val starred: Boolean = false, val photo: String? = null, val hidden: Boolean = false)
+internal data class ContactRow(val id: Long, val name: String, val number: String, val starred: Boolean = false, val photo: String? = null, val hidden: Boolean = false,
+    /** Ключи всех номеров контакта (в строке показан первый): по ним ищутся закреплённые. */
+    val keys: List<String> = listOf(Numbers.key(number)))
 
 /** Контакты (системные и скрытые) + сколько раз звонили (по журналу) + свой порядок — читается в фоне. */
 internal suspend fun loadContacts(ctx: android.content.Context, order: app.phoneapps.calls.data.ContactOrder): ContactsData = withContext(Dispatchers.IO) {
@@ -53,12 +55,13 @@ internal suspend fun loadContacts(ctx: android.content.Context, order: app.phone
     if (app.phoneapps.calls.BuildConfig.DEMO) return@withContext ContactsData(app.phoneapps.calls.demo.DemoMode.contactRows(), app.phoneapps.calls.demo.DemoMode.frequency(), order.load(), true, app.phoneapps.calls.data.Messengers.all(ctx))
     // Скрытые видны и без доступа к контактам телефона: они в памяти приложения.
     val hidden = HiddenContacts.store.list().filter { it.firstNumber.isNotBlank() }
-        .map { h -> ContactRow(h.id, h.name, h.firstNumber, h.draft.starred, HiddenContacts.photoUri(h), hidden = true) }
+        .map { h -> ContactRow(h.id, h.name, h.firstNumber, h.draft.starred, HiddenContacts.photoUri(h), hidden = true,
+            keys = h.draft.phones.map { Numbers.key(it.value) }.filter { it.isNotEmpty() }.distinct()) }
     val system = if (!Graph.identify.canReadContacts()) emptyList() else runCatching {
         ctx.contentResolver.query(P.CONTENT_URI, arrayOf(P.CONTACT_ID, P.DISPLAY_NAME, P.NUMBER, P.STARRED, P.PHOTO_THUMBNAIL_URI), null, null, "${P.DISPLAY_NAME} COLLATE LOCALIZED ASC")?.use { c ->
             buildList { while (c.moveToNext()) add(ContactRow(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) == 1, c.getString(4))) }
         }
-    }.getOrNull().orEmpty().distinctBy { it.id }
+    }.getOrNull().orEmpty().groupBy { it.id }.values.map { g -> if (g.size == 1) g[0] else g[0].copy(keys = g.map { Numbers.key(it.number) }.distinct()) }
     if (system.isEmpty() && hidden.isEmpty()) return@withContext ContactsData(loaded = true)
     val collator = java.text.Collator.getInstance(java.util.Locale("ru"))
     val rows = if (hidden.isEmpty()) system else (system + hidden).sortedWith { a, b -> collator.compare(a.name, b.name) }
@@ -93,7 +96,13 @@ internal fun ContactsTab(s: AppSettings, data: ContactsData, q: String, onlyHidd
             else -> "Нет доступа к контактам"
         })
         else LazyColumn {
-            val fav = if (q.isBlank() && s.contactSort != 2) list.filter { it.starred } else emptyList()
+            // Закреплённые — первыми при любой сортировке; в общем списке ниже они тоже остаются на своём месте.
+            val pins = if (q.isBlank()) app.phoneapps.calls.data.Pins.pick(list, s.pinned) { it.keys } else emptyList()
+            if (pins.isNotEmpty()) {
+                item(key = "pin_h") { GroupHeader("Закреплённые") }
+                itemsIndexed(pins, key = { _, c -> "p" + c.id }) { i, c -> ContactItem(c, s, ctx, onOpen, onEdit, Modifier.animateItem().segment(i, pins.size), if (s.showMessengers) data.msgr[c.id].orEmpty() else emptyList(), pin = true) }
+            }
+            val fav = if (q.isBlank() && s.contactSort != 2) list.filter { it.starred && it !in pins } else emptyList()
             if (fav.isNotEmpty()) {
                 item(key = "fav_h") { GroupHeader("Избранные") }
                 itemsIndexed(fav, key = { _, c -> "f" + c.id }) { i, c -> ContactItem(c, s, ctx, onOpen, onEdit, Modifier.animateItem().segment(i, fav.size), if (s.showMessengers) data.msgr[c.id].orEmpty() else emptyList()) }
@@ -143,7 +152,7 @@ internal fun ContactOrderEditor(s: AppSettings, onDone: () -> Unit) {
                     leadingContent = { Avatar(info, 40.dp) },
                     headlineContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(c.name, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                            Text(c.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             if (c.hidden) { Spacer(Modifier.width(6.dp)); Icon(Icons.Outlined.Lock, "Скрытый контакт", Modifier.size(16.dp)) }
                         }
                     },
@@ -173,7 +182,7 @@ internal data class ContactsData(val rows: List<ContactRow> = emptyList(), val f
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ContactItem(c: ContactRow, s: AppSettings, ctx: android.content.Context, onOpen: (String) -> Unit, onEdit: (Long) -> Unit, modifier: Modifier,
-                        links: List<app.phoneapps.calls.data.MessengerLink> = emptyList()) {
+                        links: List<app.phoneapps.calls.data.MessengerLink> = emptyList(), pin: Boolean = false) {
     fun chat(m: Set<app.phoneapps.calls.data.Messenger>) = links.firstOrNull { it.messenger in m && it.kind == app.phoneapps.calls.data.LinkKind.CHAT }
     val wa = setOf(app.phoneapps.calls.data.Messenger.WHATSAPP, app.phoneapps.calls.data.Messenger.WA_BUSINESS)
     val tg = setOf(app.phoneapps.calls.data.Messenger.TELEGRAM)
@@ -196,7 +205,8 @@ private fun ContactItem(c: ContactRow, s: AppSettings, ctx: android.content.Cont
         leadingContent = { Avatar(info, 44.dp) },
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.name, maxLines = 1, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                Text(c.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                if (pin) { Spacer(Modifier.width(6.dp)); Icon(Icons.Outlined.PushPin, "Закреплён", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) }
                 // Замок — скрытый контакт: его видит только звонилка.
                 if (c.hidden) { Spacer(Modifier.width(6.dp)); Icon(Icons.Outlined.Lock, "Скрытый контакт", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) }
                 // Значки мессенджеров, в которых есть этот контакт.

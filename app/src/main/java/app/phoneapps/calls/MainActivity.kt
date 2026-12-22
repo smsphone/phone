@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
     override fun onResume() {
         super.onResume(); app.phoneapps.calls.update.Updater.uiVisible = true
+        // SIM могли включить или выключить в настройках телефона, пока приложение было свёрнуто.
+        Graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.phoneapps.calls.sim.Sims.refresh(applicationContext) }
     }
     override fun onPause() { app.phoneapps.calls.update.Updater.uiVisible = false; super.onPause() }
 
@@ -103,12 +105,14 @@ fun editContact(ctx: android.content.Context, id: Long) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_EDIT, android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id))) }
 }
 
-fun placeCall(ctx: android.content.Context, number: String) {
+/** sim — линия, выбранная для этого звонка; null — SIM по умолчанию из настроек телефона (или вопрос на экране разговора). */
+fun placeCall(ctx: android.content.Context, number: String, sim: android.telecom.PhoneAccountHandle? = null) {
     val n = number.trim()
     if (n.isEmpty()) return
     // Демо-сборка: звонок не совершается.
     if (app.phoneapps.calls.BuildConfig.DEMO) { app.phoneapps.calls.demo.DemoMode.toast(ctx); return }
-    runCatching { ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle()) }
+    runCatching { ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null),
+        Bundle().apply { if (sim != null) putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, sim) }) }
         .onFailure { Toast.makeText(ctx, "Не удалось позвонить: " + (it.message ?: "нет разрешения"), Toast.LENGTH_LONG).show() }
 }
 
@@ -162,7 +166,8 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         isDialer = dialerRole(); Graph.identify.clearCache(); app.phoneapps.calls.ui.ContactPhotos.clearNumbers(); vm.refresh()
         val need = arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS,
-            Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE).filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+            Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE).filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                (it != Manifest.permission.POST_NOTIFICATIONS || android.os.Build.VERSION.SDK_INT >= 33) }
         // Спрашиваем один раз за запуск: иначе закрытый диалог возвращает ON_RESUME и спрашивает снова.
         // Демо-сборка разрешений не спрашивает: данные вымышленные.
         if (!app.phoneapps.calls.BuildConfig.DEMO && need.isNotEmpty() && !PermAsk.asked) { PermAsk.asked = true; permLauncher.launch(need.toTypedArray()) }
@@ -246,11 +251,21 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
 
     dialNumber.value?.let { start -> DialSheet(start, fromLink = dialFromLink.value, onDismiss = { dialNumber.value = null; dialFromLink.value = false }) }
     val rulesScope = rememberCoroutineScope()
-    detail?.let { d -> val dk = app.phoneapps.calls.smart.Numbers.key(d.raw); NumberSheet(d, onDismiss = vm::closeDetail,
+    detail?.let { d -> val dk = app.phoneapps.calls.smart.Numbers.key(d.raw)
+        // Все номера контакта: закрепить могли по другому номеру.
+        val book by vm.contacts.collectAsStateWithLifecycle()
+        val pinKeys = remember(book, d.contactId, dk) { listOf(dk) + book.rows.firstOrNull { it.id == d.contactId }?.keys.orEmpty() }
+        NumberSheet(d, onDismiss = vm::closeDetail,
         onToggleHidden = {
             // «Без звука» снимает «всегда со звуком» с этого номера.
             if (!d.userHidden && dk in s.ringAlways) rulesScope.launch { Graph.settings.update { it.copy(ringAlways = it.ringAlways - dk) } }
             vm.toggleHidden(d)
+        },
+        pinned = app.phoneapps.calls.data.Pins.isPinned(s.pinned, pinKeys),
+        onTogglePin = {
+            val was = app.phoneapps.calls.data.Pins.isPinned(s.pinned, pinKeys)
+            rulesScope.launch { Graph.settings.update { it.copy(pinned = app.phoneapps.calls.data.Pins.toggle(it.pinned, dk, pinKeys)) } }
+            Toast.makeText(ctx, if (was) "Контакт откреплён" else "Закреплён вверху вкладки «Контакты»", Toast.LENGTH_SHORT).show()
         },
         always = dk.isNotEmpty() && dk in s.ringAlways,
         onToggleAlways = {

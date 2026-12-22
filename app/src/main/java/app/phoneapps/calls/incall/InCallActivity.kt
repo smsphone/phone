@@ -31,6 +31,8 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -88,6 +90,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.phoneapps.calls.Graph
+import app.phoneapps.calls.record.CallRecorder
+import app.phoneapps.calls.record.RecPhase
+import app.phoneapps.calls.record.RecordFormat
 import app.phoneapps.calls.ui.Avatar
 import app.phoneapps.calls.ui.Dialpad
 import app.phoneapps.calls.ui.FactsList
@@ -96,30 +101,20 @@ import kotlinx.coroutines.delay
 
 class InCallActivity : ComponentActivity() {
     companion object {
-        const val ACTION_ANSWER = "app.phoneapps.calls.ACTION_ANSWER"
         /** Пример экрана без настоящего звонка (Настройки → «Примеры экрана звонка»). */
         const val EXTRA_DEMO = "demo"
     }
     private var tones: ToneGenerator? = null
     private var demo = -1
 
-    private fun handle(i: Intent?) {
-        if (i?.action != ACTION_ANSWER) return
-        i.action = null
-        // Отвечаем именно на звонок из уведомления; старое уведомление без номера звонка — на звонящий сейчас.
-        val id = i.getIntExtra(CallState.EXTRA_CALL, 0)
-        (if (id != 0) CallState.byId(id) else CallState.calls.value.firstOrNull { it.state == Call.STATE_RINGING })
-            ?.takeIf { it.state == Call.STATE_RINGING }?.doAnswer()
-    }
-
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handle(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); CallState.answerFrom(this, intent) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true); setTurnScreenOn(true)
         enableEdgeToEdge()
         tones = runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull()
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) CallState.answerFrom(this, intent)
         demo = intent.getIntExtra(EXTRA_DEMO, -1)
         if (demo >= 0 && savedInstanceState == null) Demo.start(this, demo)
         setContent {
@@ -219,11 +214,14 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
         AnimatedContent(stateText(c) ?: "Разговор", transitionSpec = { (fadeIn(tween(250)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(150)) }, label = "state") { s ->
             Text(s, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
         }
+        // Больше одной SIM: на какую звонят или с какой звоним.
+        c.sim?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = cs.primary) }
         if (active) Text(fmt(now - c.connectedAt), style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
         // Что даёт сеть: HD-голос, VoLTE, Wi‑Fi или 2G/3G. Касание — подробности и что улучшит звук.
         if (active && c.call != null) qualityText(c)?.let { q ->
             Text(q, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { quality = true }.padding(horizontal = 8.dp, vertical = 2.dp))
         }
+        if (active && c.call != null) RecordChip(c, now)
         Spacer(Modifier.height(if (keypad || compact) 8.dp else 24.dp))
         if (!keypad && !compact) { PulsingAvatar(c, waiting); Spacer(Modifier.height(20.dp)) }
         Text(c.info.title, style = if (keypad) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2)
@@ -381,7 +379,10 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                 Icon(Icons.Filled.CallEnd, null, Modifier.size(36.dp))
             }
             }
-            if (compact) {
+            // «Спрашивать каждый раз»: Android ждёт, пока звонилка назовёт линию. Без ответа звонок не начнётся.
+            val choosing = c.state == Call.STATE_SELECT_PHONE_ACCOUNT && c.call != null
+            if (choosing) { SimChooser(c.call!!); Spacer(Modifier.height(if (compact) 12.dp else 24.dp)) }
+            if (compact && !choosing) {
                 // Мало места: «Завершить» — главная и выше всех, остальные кнопки открываются по «Кнопки».
                 var showControls by remember(c.call) { mutableStateOf(false) }
                 hangup()
@@ -390,6 +391,8 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
                     Text(if (showControls) "Скрыть кнопки" else "Кнопки")
                 }
                 AnimatedVisibility(showControls || keypad) { Column { controls() } }
+            } else if (choosing) {
+                hangup()
             } else {
                 controls()
                 Spacer(Modifier.height(28.dp))
@@ -417,6 +420,31 @@ private fun CallScreen(c: UiCall, others: List<UiCall>, onDigit: (Char) -> Unit)
             }
         }) { Text("Завершить и заглушить", color = cs.error) } },
         dismissButton = { TextButton(onClick = { fraudAsk = false }) { Text("Отмена") } })
+}
+
+/** «Записать» под временем разговора; во время записи — её время, касание останавливает. */
+@Composable
+private fun RecordChip(c: UiCall, now: Long) {
+    val s by Graph.settingsState.collectAsStateWithLifecycle()
+    val st by CallRecorder.state.collectAsStateWithLifecycle()
+    val cs = MaterialTheme.colorScheme
+    val phase = if (st.call == c.call) st.phase else RecPhase.IDLE
+    if (!CallRecorder.supported || (s.recordMode == app.phoneapps.calls.data.REC_OFF && phase == RecPhase.IDLE)) return
+    val on = phase == RecPhase.RECORDING
+    Spacer(Modifier.height(6.dp))
+    FilterChip(on, enabled = phase != RecPhase.STARTING, onClick = { if (on) CallRecorder.stopByUser() else CallRecorder.start(c) },
+        label = { Text(when (phase) { RecPhase.RECORDING -> "Запись " + fmt(now - st.since); RecPhase.STARTING -> "Включаю запись…"; RecPhase.IDLE -> "Записать" }) },
+        leadingIcon = { Icon(if (on) Icons.Outlined.StopCircle else Icons.Outlined.FiberManualRecord, if (on) "Остановить запись" else null, Modifier.size(18.dp), tint = if (on) cs.onErrorContainer else END_RED) },
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer))
+    // Честно о плохой записи — пока её ещё можно исправить.
+    val warn = when {
+        st.call != c.call -> null
+        st.error != null -> "Запись не идёт: " + st.error
+        on && st.source == RecordFormat.SRC_MIC -> "Пишется только микрофон: включите динамик, чтобы слышать собеседника"
+        on && !st.heard && now - st.since > 8_000 -> "В записи пока тишина"
+        else -> null
+    }
+    if (warn != null) Text(warn, style = MaterialTheme.typography.labelMedium, color = cs.error, textAlign = TextAlign.Center)
 }
 
 private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
@@ -567,6 +595,30 @@ private fun dominantColor(img: androidx.compose.ui.graphics.ImageBitmap): Color?
 private fun animatedAccent(c: Color): Color = androidx.compose.animation.animateColorAsState(c, tween(600), label = "accent").value
 
 private fun UiCall.doAnswer() { call?.answer(VideoProfile.STATE_AUDIO_ONLY) ?: Demo.answer() }
+
+/** Выбор SIM для начатого звонка: все линии, которые предлагает система, сколько бы их ни было. */
+@Composable
+private fun SimChooser(call: Call) {
+    val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
+    val list = remember(call, sims) { app.phoneapps.calls.sim.Sims.choices(call) }
+    var always by remember(call) { mutableStateOf(false) }
+    var sent by remember(call) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (list.isEmpty()) "Нет SIM, с которой можно позвонить" else "С какой SIM позвонить?", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (s in list) FilledTonalButton(enabled = !sent, onClick = { sent = true; call.phoneAccountSelected(s.handle, always) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(s.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        if (list.isNotEmpty()) Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = !sent) { always = !always }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(always, onCheckedChange = { always = it }, enabled = !sent)
+            Text("Всегда звонить с этой SIM", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
 private fun UiCall.doReject() { call?.reject(false, null) ?: Demo.end() }
 private fun UiCall.doHangup() { call?.let { CallState.hangup(it) } ?: Demo.end() }
 private fun UiCall.doHold(on: Boolean) { call?.let { if (on) it.hold() else it.unhold() } ?: Demo.hold(on) }

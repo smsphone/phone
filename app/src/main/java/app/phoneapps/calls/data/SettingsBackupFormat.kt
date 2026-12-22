@@ -85,6 +85,11 @@ object CallsBackupFormat {
         int("quietDays", 0..0x7F, { it.quietDays }) { s, v -> s.copy(quietDays = v) },
         bool("quietContacts", { it.quietContacts }) { s, v -> s.copy(quietContacts = v) },
         bool("quietRepeat", { it.quietRepeat }) { s, v -> s.copy(quietRepeat = v) },
+        int("recordMode", REC_OFF..REC_ALL, { it.recordMode }) { s, v -> s.copy(recordMode = v) },
+        Field("pinned", { s, o -> o.put("pinned", JSONArray(s.pinned)) }, { v, s ->
+            (v as? JSONArray)?.let { a -> (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.filter { c -> c.isDigit() }?.takeIf { k -> k.isNotEmpty() } }.distinct() }
+                ?.let { s.copy(pinned = it) }
+        }),
     )
 
     /** Имена полей настроек в файле (для теста: ни одно поле AppSettings не забыто). */

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.phoneapps.calls.Graph
 import app.phoneapps.calls.placeCall
 import app.phoneapps.calls.smart.CallerInfo
@@ -41,7 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -49,11 +50,18 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
     // Ссылка tel: извне со служебным кодом (*21*…#, ##002# и т. п.): предупреждение и отдельное подтверждение перед звонком.
     val serviceCode = fromLink && Numbers.isServiceCode(num)
     var askCode by remember { mutableStateOf(false) }
+    // Больше одной SIM: с какой звонить. null — как в настройках телефона.
+    val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
+    var sim by remember { mutableStateOf<app.phoneapps.calls.sim.Sim?>(null) }
+    LaunchedEffect(sims) {
+        val def = withContext(Dispatchers.IO) { app.phoneapps.calls.sim.Sims.default(ctx) }
+        sim = sims.firstOrNull { it.handle == sim?.handle } ?: def
+    }
     if (askCode) AlertDialog(onDismissRequest = { askCode = false },
         icon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
         title = { Text("Набрать служебный код?") },
         text = { Text("Код «$num» пришёл из ссылки. Он может, например, включить переадресацию ваших звонков на чужой номер. Набирайте, только если знаете, что он делает.") },
-        confirmButton = { TextButton(onClick = { askCode = false; placeCall(ctx, num); onDismiss() }) { Text("Набрать код", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { askCode = false; placeCall(ctx, num, sim?.handle); onDismiss() }) { Text("Набрать код", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { askCode = false }) { Text("Отмена") } })
     // Поиск контакта и банка — в фоне и с паузой 150 мс, чтобы быстрый набор не тормозил клавиатуру.
     val info = produceState<CallerInfo?>(null, num) {
@@ -85,8 +93,11 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
                 }
             Spacer(Modifier.height(12.dp))
             Dialpad { num += it }
+            if (sims.size > 1) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (s in sims) FilterChip(selected = s.handle == sim?.handle, onClick = { sim = if (s.handle == sim?.handle) null else s }, label = { Text(s.label) })
+            }
             Spacer(Modifier.height(16.dp))
-            FloatingActionButton(onClick = { if (serviceCode) askCode = true else { placeCall(ctx, num); onDismiss() } }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
+            FloatingActionButton(onClick = { if (serviceCode) askCode = true else { placeCall(ctx, num, sim?.handle); onDismiss() } }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
                 contentColor = androidx.compose.ui.graphics.Color.White) { Icon(Icons.Filled.Call, "Позвонить") }
             Spacer(Modifier.height(16.dp))
         }
@@ -97,7 +108,7 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
 @Composable
 internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden: () -> Unit, onDeleteFromLog: () -> Unit,
                          onEdit: (Long) -> Unit = {}, onMakeHidden: (Long) -> Unit = {}, onMakeVisible: (Long) -> Unit = {},
-                         always: Boolean = false, onToggleAlways: () -> Unit = {}) {
+                         always: Boolean = false, onToggleAlways: () -> Unit = {}, pinned: Boolean = false, onTogglePin: () -> Unit = {}) {
     val ctx = LocalContext.current
     var lookEditor by remember { mutableStateOf(false) }
     var askHide by remember { mutableStateOf(false) }
@@ -184,10 +195,20 @@ internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden
             if (!info.withheld) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { placeCall(ctx, info.raw); onDismiss() }) { Icon(Icons.Filled.Call, null); Spacer(Modifier.width(6.dp)); Text("Позвонить") }
+                    // Больше одной SIM: позвонить с нужной, не меняя настройку телефона.
+                    val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
+                    if (sims.size > 1) for (s in sims) OutlinedButton(onClick = { placeCall(ctx, info.raw, s.handle); onDismiss() }) {
+                        Icon(Icons.Outlined.SimCard, null); Spacer(Modifier.width(6.dp)); Text(s.label)
+                    }
                     OutlinedButton(onClick = {
                         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Номер", Numbers.e164(info.raw) ?: info.raw))
                         Toast.makeText(ctx, "Номер скопирован", Toast.LENGTH_SHORT).show()
                     }) { Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(6.dp)); Text("Копировать") }
+                    // Закрепить можно только контакт: он встанет вверху вкладки «Контакты».
+                    if (info.contactId != null) {
+                        if (pinned) FilledTonalButton(onClick = onTogglePin) { Icon(Icons.Outlined.PushPin, null); Spacer(Modifier.width(6.dp)); Text("Закреплён ✓") }
+                        else OutlinedButton(onClick = onTogglePin) { Icon(Icons.Outlined.PushPin, null); Spacer(Modifier.width(6.dp)); Text("Закрепить") }
+                    }
                     // Как звонит этот номер: «всегда со звуком» и «без звука» исключают друг друга.
                     if (always) FilledTonalButton(onClick = onToggleAlways) { Icon(Icons.Outlined.NotificationsActive, null); Spacer(Modifier.width(6.dp)); Text("Всегда со звуком ✓") }
                     else OutlinedButton(onClick = onToggleAlways) { Icon(Icons.Outlined.NotificationsActive, null); Spacer(Modifier.width(6.dp)); Text("Всегда со звуком") }

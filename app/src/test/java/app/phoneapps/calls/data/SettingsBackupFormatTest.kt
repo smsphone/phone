@@ -17,7 +17,8 @@ class SettingsBackupFormatTest {
         silenceLookalikes = false, silenceUnknown = true, silenceWithheld = true, silenceDbSpam = false,
         bankLabels = false, dialpadTones = false, fullScreenIncoming = false, rampMode = RAMP_OFF, rampSeconds = 25,
         contactTap = TAP_TELEGRAM, contactSort = 2, contactEditor = 1, showMessengers = false, messengerPhotos = false,
-        photosToContacts = false, tabOrder = listOf("SILENT", "CONTACTS", "RECENT"), startTab = "CONTACTS",
+        photosToContacts = false, tabOrder = listOf("SILENT", "CONTACTS", "RECENT"), startTab = "CONTACTS", recordMode = REC_UNKNOWN,
+        pinned = listOf("0000000002", "0000000001"),
     )
     private val silent = listOf(HiddenNumber("0000000001", "+70000000001", 1_700_000_000_000L), HiddenNumber("0000000002", "8 000 000-00-02", 5L))
     private val order = listOf(42L, 7L, -3L, 100L)

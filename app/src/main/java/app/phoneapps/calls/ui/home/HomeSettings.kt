@@ -33,7 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Какая подстраница Настроек открыта поверх списка: "rules" — Режимы звонка, "updates" — Обновления. */
+/** Какая подстраница Настроек открыта поверх списка: "rules" — Режимы звонка, "updates" — Обновления, "volte" — VoLTE, "record" — Запись звонков. */
 internal val settingsPage = mutableStateOf<String?>(null)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -48,6 +48,7 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
         "rules" -> { RingRulesScreen(s) { settingsPage.value = null }; return }
         "updates" -> { app.phoneapps.calls.update.UpdatesScreen { settingsPage.value = null }; return }
         "volte" -> { app.phoneapps.calls.volte.VolteScreen { settingsPage.value = null }; return }
+        "record" -> { app.phoneapps.calls.record.RecordScreen(s) { settingsPage.value = null }; return }
     }
     fun set(f: (AppSettings) -> AppSettings) = scope.launch { Graph.settings.update(f) }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -72,6 +73,30 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
                 headlineContent = { Text("Звонки по LTE (VoLTE)") },
                 supportingContent = { Text(if (v.enabled) "Включается само через Shizuku" + (if (v.wfc) ", с VoWiFi" else "") else "Включить VoLTE без root через Shizuku") },
                 leadingContent = { Icon(Icons.Outlined.Call, null) })
+        }
+        if (app.phoneapps.calls.record.CallRecorder.supported) item {
+            ListItem(modifier = Modifier.clickable { settingsPage.value = "record" },
+                headlineContent = { Text("Запись звонков") },
+                supportingContent = { Text(when (s.recordMode) {
+                    app.phoneapps.calls.data.REC_BUTTON -> "По кнопке в разговоре"
+                    app.phoneapps.calls.data.REC_UNKNOWN -> "Незнакомые номера — сами, остальные по кнопке"
+                    app.phoneapps.calls.data.REC_ALL -> "Все разговоры"
+                    else -> "Выключена. Обе стороны, без root, через Shizuku"
+                }) },
+                leadingContent = { Icon(Icons.Outlined.Mic, null) })
+        }
+        item {
+            // Выбор линии по умолчанию хранит сама система; здесь видно, что выбрано, и открывается её экран.
+            val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
+            if (sims.size > 1) {
+                val def by produceState<app.phoneapps.calls.sim.Sim?>(null, sims) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.phoneapps.calls.sim.Sims.default(ctx) }
+                }
+                ListItem(modifier = Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.telecom.TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)) } },
+                    headlineContent = { Text("SIM для звонков") },
+                    supportingContent = { Text((def?.label ?: "Спрашивать каждый раз") + ". Включено линий: " + sims.size) },
+                    leadingContent = { Icon(Icons.Outlined.SimCard, null) })
+            }
         }
         item { Section("Защита") }
         item { Switch("Похожие на банк номера — без звука", "9000, +900, 7900, 81000 и подобные. Звонок не сбрасывается.", s.silenceLookalikes) { v -> set { it.copy(silenceLookalikes = v) } } }

@@ -7,6 +7,7 @@ import app.phoneapps.calls.data.AppSettings
 import app.phoneapps.calls.data.LocalStore
 import app.phoneapps.calls.data.SettingsRepo
 import app.phoneapps.calls.incall.CallNotifier
+import app.phoneapps.calls.incall.guard
 import app.phoneapps.calls.smart.BankBook
 import app.phoneapps.calls.smart.Identify
 import kotlinx.coroutines.CoroutineScope
@@ -58,26 +59,30 @@ class CallsApp : Application() {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build())
         }
-        app.phoneapps.calls.ui.Looks.init(this)
+        // Прошлый процесс умер посреди звонка? Тогда звонок покажет простой экран.
+        app.phoneapps.calls.incall.CrashGuard.check(this)
+        // Необязательное — под guard: сбой в оформлении, Telegram или обновлениях не должен мешать принять звонок.
+        guard("looks") { app.phoneapps.calls.ui.Looks.init(this) }
         app.phoneapps.calls.data.AvatarStore.init(this)
         app.phoneapps.calls.data.HiddenContacts.init(this)
         container = AppContainer(this)
         Graph.init(container)
-        app.phoneapps.calls.incall.RingRamp.restore(this)
+        guard("ramp") { app.phoneapps.calls.incall.RingRamp.restore(this) }
         // Громкость, оставленная «Всегда со звуком» до падения процесса, возвращается на место.
-        app.phoneapps.calls.incall.AlwaysRing.restore(this)
+        guard("always-ring") { app.phoneapps.calls.incall.AlwaysRing.restore(this) }
         CallNotifier.createChannels(this)
         app.phoneapps.calls.smart.NumPlan.init(this)
         app.phoneapps.calls.smart.PhoneDb.init(this)
         // Имена из Telegram: TDLib запускается только после входа и при включённой настройке.
-        app.phoneapps.calls.tg.TgLookup.init(this)
+        guard("telegram") { app.phoneapps.calls.tg.TgLookup.init(this) }
         // Обновления «Телефона» из своего репозитория.
-        app.phoneapps.calls.update.Updater.init(this)
+        guard("updater") { app.phoneapps.calls.update.Updater.init(this) }
         // VoLTE через Shizuku: заново после перезагрузки, как только Shizuku доступен (в демо-сборке выключено).
-        app.phoneapps.calls.volte.Volte.init(this)
+        guard("volte") { app.phoneapps.calls.volte.Volte.init(this) }
+        guard("recorder") { app.phoneapps.calls.record.CallRecorder.init(this) }
         app.phoneapps.calls.data.TelegramNames.cachedOrRequest = { d, ask ->
             app.phoneapps.calls.tg.TgLookup.cached(d)?.let { app.phoneapps.calls.data.TgName(it.status.toString(), it.name, it.username, it.checkedAt) }
-                ?: run { if (ask) app.phoneapps.calls.tg.TgLookup.request(d); null }
+                ?: run { if (ask && !app.phoneapps.calls.incall.CrashGuard.safe) app.phoneapps.calls.tg.TgLookup.request(d); null }
         }
         val scope = container.scope
         scope.launch { app.phoneapps.calls.tg.TgLookup.found.collect { app.phoneapps.calls.data.TelegramNames.notifyFound(it) } }

@@ -39,6 +39,8 @@ class ScreeningService : CallScreeningService() {
         val raw = details.handle?.schemeSpecificPart.orEmpty()
         val label = details.callerDisplayName?.takeIf { details.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED }
         val t0 = android.os.SystemClock.elapsedRealtime()
+        // После сбоя во время звонка — без проверки: телефон просто звонит.
+        if (app.phoneapps.calls.incall.CrashGuard.safe) { respondToCall(details, ok); return }
         FlashCalls.screened(app.phoneapps.calls.smart.Numbers.key(raw))
         // Проверка — отдельной задачей: чтение контактов и базы не прерывается таймаутом, поэтому ждём её
         // через await (он прерывается), а по истечении 3,5 с отвечаем без неё и отменяем её.

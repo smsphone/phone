@@ -1,7 +1,11 @@
 package app.phoneapps.calls.incall
 
+import android.content.Context
+import android.content.Intent
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.TelecomManager
+import android.telecom.VideoProfile
 import app.phoneapps.calls.smart.CallerInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +30,8 @@ data class UiCall(
     val canMerge: Boolean = false,
     /** Конференция: кто в ней (имя или полный номер). Участники отдельными звонками в списке не показываются. */
     val members: List<String> = emptyList(),
+    /** Линия звонка («SIM 1 · МТС»); null — SIM одна или линия ещё не выбрана. */
+    val sim: String? = null,
 )
 
 /** Куда идёт звук (Android 14+: CallEndpoint). raw — сам CallEndpoint, чтобы на старых Android класс не грузился. */
@@ -56,6 +62,38 @@ object CallState {
     const val EXTRA_CALL = "app.phoneapps.calls.extra.CALL"
     fun idOf(c: Call?): Int = c?.let { System.identityHashCode(it) } ?: 0
     fun byId(id: Int): UiCall? = calls.value.firstOrNull { it.call != null && idOf(it.call) == id }
+
+    /** Процесс, показавший уведомление: после сбоя номера звонков в старом уведомлении уже ничего не значат. */
+    const val EXTRA_PID = "app.phoneapps.calls.extra.PID"
+    private fun stale(i: Intent) = i.hasExtra(EXTRA_PID) && i.getIntExtra(EXTRA_PID, 0) != android.os.Process.myPid()
+
+    /** Звонок, к которому относится кнопка уведомления; из уведомления прошлого процесса — текущий. */
+    fun target(i: Intent): UiCall? = i.getIntExtra(EXTRA_CALL, 0).let { if (it != 0 && !stale(i)) byId(it) else current }
+
+    /** «Ответить» из уведомления. Сразу после сбоя звонка в этом процессе ещё нет — тогда отвечаем через Telecom. */
+    @android.annotation.SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun answerFrom(ctx: Context, i: Intent?) {
+        if (i?.action != ACTION_ANSWER) return
+        i.action = null
+        val c = target(i)
+        if (c == null && stale(i)) runCatching { ctx.getSystemService(TelecomManager::class.java).acceptRingingCall() }
+        else c?.takeIf { it.state == Call.STATE_RINGING }?.call?.answer(VideoProfile.STATE_AUDIO_ONLY)
+    }
+
+    /** «Отклонить» и «Завершить» — с тем же запасным путём. */
+    @android.annotation.SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun hangupFrom(ctx: Context, i: Intent) {
+        val c = target(i)
+        if (c == null && stale(i)) runCatching { ctx.getSystemService(TelecomManager::class.java).endCall() }
+        else c?.call?.let(::hangup)
+    }
+
+    const val ACTION_ANSWER = "app.phoneapps.calls.ACTION_ANSWER"
+
+    /** Экран звонка: обычный или, если приложение упало во время этого звонка, простой. */
+    fun screen(ctx: Context) = Intent(ctx, if (CrashGuard.safe) SafeCallActivity::class.java else InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun hangup(c: Call) { service?.hangup(c) ?: c.disconnect() }
     fun mute(on: Boolean) = service?.setMuted(on)

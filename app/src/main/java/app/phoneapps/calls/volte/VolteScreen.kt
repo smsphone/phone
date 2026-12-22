@@ -53,7 +53,6 @@ fun VolteScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
     var askReset by remember { mutableStateOf(false) }
-    var noAsk by remember { mutableStateOf(false) }
     BackHandler { onBack() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { Volte.refresh() } }
     val busy = st.busy != null
@@ -68,31 +67,7 @@ fun VolteScreen(onBack: () -> Unit) {
         }
         if (!Volte.supported) { item { Hint("Нужен Android 12 или новее.") }; return@LazyColumn }
 
-        // Shizuku: что с ним и что сделать.
-        item {
-            val ready = st.shizuku == ShizukuState.READY
-            Surface(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                color = if (ready) cs.surfaceContainerHigh else cs.errorContainer) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(Volte.shizukuHint(st.shizuku), style = MaterialTheme.typography.titleMedium)
-                    when (st.shizuku) {
-                        ShizukuState.NOT_INSTALLED -> {
-                            Text("Shizuku — бесплатное приложение с открытым кодом. Оно даёт другим приложениям права отладки (как у ADB), root не нужен.")
-                            Button(onClick = { runCatching { ctx.startActivity(VolteAuto.siteIntent()) } }) { Text("Скачать Shizuku") }
-                        }
-                        ShizukuState.NOT_RUNNING -> {
-                            Text("Запустите Shizuku (через беспроводную отладку или ADB), потом вернитесь сюда.")
-                            Button(onClick = { openShizuku(ctx) }) { Text("Открыть Shizuku") }
-                        }
-                        ShizukuState.NO_PERMISSION -> {
-                            Text(if (noAsk) "Shizuku больше не спрашивает: откройте Shizuku → «Приложения с доступом» и включите «Телефон»." else "Разрешите «Телефону» пользоваться Shizuku.")
-                            Button(onClick = { if (!Volte.requestPermission()) { noAsk = true; openShizuku(ctx) } }) { Text(if (noAsk) "Открыть Shizuku" else "Разрешить") }
-                        }
-                        ShizukuState.READY -> Text("Можно включать.", color = cs.onSurfaceVariant)
-                    }
-                }
-            }
-        }
+        item { ShizukuCard(st.shizuku, "Можно включать.") }
 
         item {
             Toggle("Включать VoLTE", "И снова после каждой перезагрузки, как только запустится Shizuku. Выключение лишь перестаёт следить: чтобы убрать сразу, нажмите «Вернуть как было».", st.enabled, !busy) { Volte.setEnabled(it) }
@@ -154,6 +129,35 @@ fun VolteScreen(onBack: () -> Unit) {
         text = { Text("Замена настроек оператора будет убрана на всех SIM (и та, что поставили другие приложения, например Pixel IMS), автоматика выключится, IMS перезапустится.") },
         confirmButton = { TextButton(onClick = { askReset = false; scope.launch { Volte.reset() } }) { Text("Вернуть") } },
         dismissButton = { TextButton(onClick = { askReset = false }) { Text("Отмена") } })
+}
+
+/** Что с Shizuku и что сделать; [ready] — подпись, когда всё готово. Общая для VoLTE и записи звонков. */
+@Composable
+internal fun ShizukuCard(state: ShizukuState, ready: String) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    var noAsk by remember { mutableStateOf(false) }
+    Surface(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = if (state == ShizukuState.READY) cs.surfaceContainerHigh else cs.errorContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(Volte.shizukuHint(state), style = MaterialTheme.typography.titleMedium)
+            when (state) {
+                ShizukuState.NOT_INSTALLED -> {
+                    Text("Shizuku — бесплатное приложение с открытым кодом. Оно даёт другим приложениям права отладки (как у ADB), root не нужен.")
+                    Button(onClick = { runCatching { ctx.startActivity(VolteAuto.siteIntent()) } }) { Text("Скачать Shizuku") }
+                }
+                ShizukuState.NOT_RUNNING -> {
+                    Text("Запустите Shizuku (через беспроводную отладку или ADB), потом вернитесь сюда.")
+                    Button(onClick = { openShizuku(ctx) }) { Text("Открыть Shizuku") }
+                }
+                ShizukuState.NO_PERMISSION -> {
+                    Text(if (noAsk) "Shizuku больше не спрашивает: откройте Shizuku → «Приложения с доступом» и включите «Телефон»." else "Разрешите «Телефону» пользоваться Shizuku.")
+                    Button(onClick = { if (!Volte.requestPermission()) { noAsk = true; openShizuku(ctx) } }) { Text(if (noAsk) "Открыть Shizuku" else "Разрешить") }
+                }
+                ShizukuState.READY -> Text(ready, color = cs.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 private fun openShizuku(ctx: android.content.Context) {

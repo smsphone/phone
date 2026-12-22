@@ -75,6 +75,10 @@ data class AppSettings(
     val quietContacts: Boolean = false,
     /** В тихом режиме звонит повторный звонок с того же номера в течение 3 минут. */
     val quietRepeat: Boolean = true,
+    /** Запись разговоров через Shizuku (record/): 0 — выкл, 1 — по кнопке, 2 — незнакомые сами, 3 — все сами. */
+    val recordMode: Int = REC_OFF,
+    /** Закреплённые контакты (Pins): ключи номеров, вверху вкладки «Контакты» в порядке закрепления. */
+    val pinned: List<String> = emptyList(),
 ) {
     /** Порядок вкладок без мусора: неизвестные id убраны, недостающие добавлены в конец. */
     val tabs: List<String> get() = (tabOrder.filter { it in TAB_IDS } + TAB_IDS).distinct()
@@ -102,6 +106,11 @@ const val ALWAYS_ALL_CONTACTS = 2
 const val QUIET_OFF = 0
 const val QUIET_SCHEDULE = 1
 const val QUIET_ALWAYS = 2
+
+const val REC_OFF = 0
+const val REC_BUTTON = 1
+const val REC_UNKNOWN = 2
+const val REC_ALL = 3
 
 private val Context.ds by preferencesDataStore("settings")
 
@@ -138,6 +147,8 @@ class SettingsRepo(private val ctx: Context) {
         val quietDays = intPreferencesKey("quiet_days")
         val quietContacts = booleanPreferencesKey("quiet_contacts")
         val quietRepeat = booleanPreferencesKey("quiet_repeat")
+        val recordMode = intPreferencesKey("record_mode")
+        val pinned = stringPreferencesKey("pinned")
     }
 
     val flow: Flow<AppSettings> = ctx.ds.data.catch { emit(emptyPreferences()) }.map { read(it) }
@@ -156,7 +167,8 @@ class SettingsRepo(private val ctx: Context) {
             p[K.tabOrder] = s.tabs.joinToString(","); p[K.startTab] = s.startTab
             p[K.ringAlways] = s.ringAlways.sorted().joinToString(","); p[K.alwaysScope] = s.alwaysScope; p[K.alwaysVolume] = s.alwaysVolume
             p[K.quietMode] = s.quietMode; p[K.quietFrom] = s.quietFrom; p[K.quietTo] = s.quietTo; p[K.quietDays] = s.quietDays
-            p[K.quietContacts] = s.quietContacts; p[K.quietRepeat] = s.quietRepeat
+            p[K.quietContacts] = s.quietContacts; p[K.quietRepeat] = s.quietRepeat; p[K.recordMode] = s.recordMode
+            p[K.pinned] = s.pinned.joinToString(",")
         }
     }
 
@@ -180,6 +192,8 @@ class SettingsRepo(private val ctx: Context) {
             alwaysScope = p[K.alwaysScope] ?: d.alwaysScope, alwaysVolume = p[K.alwaysVolume] ?: d.alwaysVolume,
             quietMode = p[K.quietMode] ?: d.quietMode, quietFrom = p[K.quietFrom] ?: d.quietFrom, quietTo = p[K.quietTo] ?: d.quietTo,
             quietDays = p[K.quietDays] ?: d.quietDays, quietContacts = p[K.quietContacts] ?: d.quietContacts, quietRepeat = p[K.quietRepeat] ?: d.quietRepeat,
+            recordMode = p[K.recordMode] ?: d.recordMode,
+            pinned = p[K.pinned]?.split(',')?.filter { it.isNotBlank() } ?: d.pinned,
         )
     }
 }

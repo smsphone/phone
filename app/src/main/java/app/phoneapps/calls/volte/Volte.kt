@@ -154,7 +154,7 @@ object Volte {
         return if (granted) ShizukuState.READY else ShizukuState.NO_PERMISSION
     }
 
-    private fun refreshShizuku() { _state.value = _state.value.copy(shizuku = shizukuState()) }
+    fun refreshShizuku() { _state.value = _state.value.copy(shizuku = shizukuState()) }
 
     /** Запрос разрешения Shizuku. false — Shizuku не спросит (пользователь запретил навсегда): выдать в самом Shizuku. */
     fun requestPermission(): Boolean = runCatching {

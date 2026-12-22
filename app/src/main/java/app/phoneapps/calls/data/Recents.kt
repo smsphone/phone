@@ -12,7 +12,9 @@ import app.phoneapps.calls.smart.Numbers
 
 data class LogEntry(val id: Long, val number: String, val date: Long, val duration: Long, val type: Int, val silencedByScreening: Boolean, val count: Int = 1,
     /** Пропущенный, который ещё не смотрели на вкладке «Недавние» (CallLog.Calls.NEW). */
-    val isNew: Boolean = false)
+    val isNew: Boolean = false,
+    /** Линия звонка (Sim.id); подпись — Sims.labelById. */
+    val simId: String? = null)
 
 object Recents {
     fun allowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
@@ -23,17 +25,17 @@ object Recents {
         if (BuildConfig.DEMO) return merge(DemoMode.callLog())
         if (!allowed(ctx)) return emptyList()
         val cols = buildList {
-            add(CallLog.Calls._ID); add(CallLog.Calls.NUMBER); add(CallLog.Calls.DATE); add(CallLog.Calls.DURATION); add(CallLog.Calls.TYPE); add(CallLog.Calls.NEW)
+            add(CallLog.Calls._ID); add(CallLog.Calls.NUMBER); add(CallLog.Calls.DATE); add(CallLog.Calls.DURATION); add(CallLog.Calls.TYPE); add(CallLog.Calls.NEW); add(CallLog.Calls.PHONE_ACCOUNT_ID)
             if (Build.VERSION.SDK_INT >= 31) add(CallLog.Calls.MISSED_REASON)
         }.toTypedArray()
         val raw = ArrayList<LogEntry>()
         runCatching {
             ctx.contentResolver.query(CallLog.Calls.CONTENT_URI, cols, null, null, "${CallLog.Calls.DATE} DESC")?.use { c ->
                 while (c.moveToNext() && raw.size < limit) {
-                    val reason = if (Build.VERSION.SDK_INT >= 31) c.getLong(6) else 0L
+                    val reason = if (Build.VERSION.SDK_INT >= 31) c.getLong(7) else 0L
                     val silenced = Build.VERSION.SDK_INT >= 31 && reason and CallLog.Calls.USER_MISSED_CALL_SCREENING_SERVICE_SILENCED != 0L
                     raw += LogEntry(c.getLong(0), c.getString(1).orEmpty(), c.getLong(2), c.getLong(3), c.getInt(4), silenced,
-                        isNew = c.getInt(5) == 1 && c.getInt(4) == CallLog.Calls.MISSED_TYPE)
+                        isNew = c.getInt(5) == 1 && c.getInt(4) == CallLog.Calls.MISSED_TYPE, simId = c.getString(6))
                 }
             }
         }

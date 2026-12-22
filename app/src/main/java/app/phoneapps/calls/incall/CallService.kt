@@ -15,6 +15,9 @@ import android.telecom.TelecomManager
 import app.phoneapps.calls.Graph
 import app.phoneapps.calls.smart.CallerInfo
 import app.phoneapps.calls.smart.Numbers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Служба разговора: система передаёт сюда все звонки, пока приложение — звонилка по умолчанию. */
@@ -37,13 +40,19 @@ class CallService : InCallService() {
 
     private val cb = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
-            if (state == Call.STATE_DISCONNECTED && call.details.disconnectCause?.reason?.contains("before connection", true) == true) GhostWatch.start(this@CallService)
-            if (state == Call.STATE_DISCONNECTED) noteFlash(call)
-            checkPending(call); sync()
+            guard("state") {
+                if (state == Call.STATE_DISCONNECTED && call.details.disconnectCause?.reason?.contains("before connection", true) == true) GhostWatch.start(this@CallService)
+                if (state == Call.STATE_DISCONNECTED) noteFlash(call)
+            }
+            guard("pending") { checkPending(call) }
+            sync()
         }
         override fun onDetailsChanged(call: Call, details: Call.Details) {
-            Log.i(TAG, "details +" + (SystemClock.elapsedRealtime() - (addedAt[call] ?: 0)) + "ms state=" + call.state + " dialed=" + modemDialed(call) + " keys=" + details.extras?.keySet()?.sorted())
-            checkPending(call); sync()
+            guard("details") {
+                Log.i(TAG, "details +" + (SystemClock.elapsedRealtime() - (addedAt[call] ?: 0)) + "ms state=" + call.state + " dialed=" + modemDialed(call) + " keys=" + details.extras?.keySet()?.sorted())
+                checkPending(call)
+            }
+            sync()
         }
     }
 
@@ -86,13 +95,18 @@ class CallService : InCallService() {
     @Volatile private var settings = app.phoneapps.calls.data.AppSettings()
     private var settingsJob: kotlinx.coroutines.Job? = null
     private var tgJob: kotlinx.coroutines.Job? = null
+    private var recJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate(); CallState.service = this
+        CrashGuard.check(this)
         // Первый звонок приходит сразу после создания службы: настройки (полный экран, «всегда со звуком», нарастание)
         // нужны уже ему, поэтому читаем их один раз синхронно, дальше — подписка.
         settings = runCatching { Graph.settings.blocking() }.getOrElse { Graph.settingsState.value }
         settingsJob = Graph.scope.launch { Graph.settings.flow.collect { settings = it } }
+        guard("recorder") { watchRecorder() }
+        // Список SIM — в фоне; пришёл — подписи линий появятся на экране и в уведомлении.
+        Graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { guard("sims") { app.phoneapps.calls.sim.Sims.refresh(this@CallService) }; main.post { if (CallState.service === this@CallService) sync() } }
         // Имя из Telegram пришло позже — обновить экран и уведомление текущего звонка.
         tgJob = Graph.scope.launch {
             app.phoneapps.calls.data.TelegramNames.found.collect { d ->
@@ -102,9 +116,18 @@ class CallService : InCallService() {
             }
         }
     }
+    private fun watchRecorder() {
+        // Запись началась или кончилась: обновить уведомление и, если нужно, начать следующую.
+        recJob = Graph.scope.launch {
+            app.phoneapps.calls.record.CallRecorder.state.map { it.phase }.distinctUntilChanged().drop(1).collect { main.post { sync() } }
+        }
+    }
+
     override fun onDestroy() {
+        guard("recorder") { app.phoneapps.calls.record.CallRecorder.finish() }
+        CrashGuard.clear()
         CallState.service = null; CallState.calls.value = emptyList(); CallState.endpoints.value = emptyList(); CallState.endpoint.value = null
-        settingsJob?.cancel(); tgJob?.cancel(); RingRamp.stop(this); AlwaysRing.stop(this)
+        settingsJob?.cancel(); tgJob?.cancel(); recJob?.cancel(); guard("ring") { RingRamp.stop(this); AlwaysRing.stop(this) }
         infos.clear(); pending.clear(); flashChecked.clear(); main.removeCallbacksAndMessages(null)
         releaseProx(); super.onDestroy()
     }
@@ -141,15 +164,21 @@ class CallService : InCallService() {
     }
 
     override fun onCallAdded(call: Call) {
+        CrashGuard.beat(); main.removeCallbacks(beat); main.postDelayed(beat, CrashGuard.BEAT_MS)
         addedAt[call] = SystemClock.elapsedRealtime()
-        if (call.details?.callDirection == Call.Details.DIRECTION_INCOMING) FlashCalls.reachedUi(Numbers.key(call.details.handle?.schemeSpecificPart.orEmpty()))
+        if (call.details?.callDirection == Call.Details.DIRECTION_INCOMING) guard("flash") { FlashCalls.reachedUi(Numbers.key(call.details.handle?.schemeSpecificPart.orEmpty())) }
         call.registerCallback(cb)
         sync()
         val ui = CallState.calls.value.firstOrNull { it.call == call } ?: return
         // Тихий звонок не открывает экран: он звонит без звука и виден только в уведомлении.
         val ringing = ui.state == Call.STATE_RINGING
         // Входящий на весь экран — только если так в настройках; иначе только уведомление.
-        if (!(ringing && ui.silent) && !(ringing && !settings.fullScreenIncoming)) openUi()
+        if (!(ringing && ui.silent) && !(ringing && !settings.fullScreenIncoming)) guard("open screen") { openUi() }
+    }
+
+    /** Метка «идёт звонок» должна быть свежей и в часовом разговоре, когда событий от системы нет. */
+    private val beat = object : Runnable {
+        override fun run() { if (calls.isNotEmpty()) { CrashGuard.beat(); main.postDelayed(this, CrashGuard.BEAT_MS) } }
     }
 
     /** Входящий, который звонящий сбросил, а он прозвенел меньше FlashCalls.FLASH_MS: не «пропущенный» для человека. */
@@ -168,10 +197,11 @@ class CallService : InCallService() {
     }
 
     override fun onCallRemoved(call: Call) {
-        if (call.state == Call.STATE_DISCONNECTED) noteFlash(call)
+        if (call.state == Call.STATE_DISCONNECTED) guard("flash") { noteFlash(call) }
         call.unregisterCallback(cb)
         addedAt.remove(call); infos.remove(call); always.remove(call); pcSent.remove(call); flashChecked.remove(call)
-        if (pending.remove(call)) GhostWatch.start(this)
+        if (pending.remove(call)) guard("ghost") { GhostWatch.start(this) }
+        if (calls.none { it != call }) { main.removeCallbacks(beat); CrashGuard.clear() }
         sync()
     }
 
@@ -202,7 +232,7 @@ class CallService : InCallService() {
         })
     }
 
-    fun openUi() = startActivity(Intent(this, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+    fun openUi() = startActivity(CallState.screen(this).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
 
     /** Имя участника конференции (определяется в фоне, как у обычного звонка) или его полный номер. */
     private fun memberTitle(child: Call): String {
@@ -212,43 +242,67 @@ class CallService : InCallService() {
         return known?.first?.title ?: Numbers.technical(raw)
     }
 
+    /**
+     * Показать текущее состояние звонков. Части независимы: ошибка в одной (фото, запись, мелодия) не должна
+     * оставить человека без экрана и кнопок, поэтому каждая под своим guard, а у первых двух есть запасной вид.
+     */
     private fun sync() {
         // Участники конференции (у них есть parent) — не отдельные звонки: экран и отбой работают с самой конференцией.
-        val list = calls.filter { it.parent == null }.map { c ->
-            val d = c.details
-            val conference = d.hasProperty(Call.Details.PROPERTY_CONFERENCE)
-            val members = if (conference) c.children.map { memberTitle(it) } else emptyList()
-            val raw = d.handle?.schemeSpecificPart.orEmpty()
-            val label = if (conference) "Конференция"
-                else d.callerDisplayName?.takeIf { d.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED }
-            val silent = d.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true
-            val known = if (conference) null else infos[c]?.takeIf { it.first.raw == raw }
-            if (known == null && !conference) resolve(c, raw, label, silent)
-            // Пока номер не опознан, подпись сети не показываем (её ещё не сверили со справочником банков); «Конференция» — своя.
-            val info = known?.first ?: CallerInfo(raw, null, null, null, null, null, null, false, label.takeIf { conference }, labelOwn = conference)
-            UiCall(c, c.state, info, silent, known?.second,
-                d.connectTimeMillis, d.can(Call.Details.CAPABILITY_HOLD), c in pending,
-                hd = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO), wifi = d.hasProperty(Call.Details.PROPERTY_WIFI),
-                tech = d.extras?.getInt(EXTRA_TECH, -1) ?: -1,
-                canMerge = c.conferenceableCalls.isNotEmpty() || d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
-                members = members)
+        CallState.calls.value = calls.filter { it.parent == null }.map { c ->
+            try { uiCall(c) } catch (t: Throwable) { Log.e(TAG, "guard: call", t); bareCall(c) }
         }
-        CallState.calls.value = list
+        if (!CrashGuard.safe) guard("recorder") {
+            app.phoneapps.calls.record.CallRecorder.onCalls(CallState.calls.value, settings.recordMode) { c -> infos[c.call]?.first?.let { it.contactName != null } }
+        }
+        guard("notify") { notifyTop() }
+        guard("proximity") { updateProx() }
+        guard("ring") { ringExtras() }
+    }
+
+    /** Звонок без опознавания: номер и кнопки. */
+    private fun bareCall(c: Call): UiCall {
+        val raw = runCatching { c.details?.handle?.schemeSpecificPart }.getOrNull().orEmpty()
+        return UiCall(c, c.state, CallerInfo(raw, null, null, null, null, null, null, false, null), false, null, runCatching { c.details.connectTimeMillis }.getOrDefault(0), false, c in pending)
+    }
+
+    private fun uiCall(c: Call): UiCall {
+        val d = c.details
+        val conference = d.hasProperty(Call.Details.PROPERTY_CONFERENCE)
+        val members = if (conference) c.children.map { memberTitle(it) } else emptyList()
+        val raw = d.handle?.schemeSpecificPart.orEmpty()
+        val label = if (conference) "Конференция"
+            else d.callerDisplayName?.takeIf { d.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED }
+        val silent = d.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true
+        val known = if (conference) null else infos[c]?.takeIf { it.first.raw == raw }
+        if (known == null && !conference) resolve(c, raw, label, silent)
+        // Пока номер не опознан, подпись сети не показываем (её ещё не сверили со справочником банков); «Конференция» — своя.
+        val info = known?.first ?: CallerInfo(raw, null, null, null, null, null, null, false, label.takeIf { conference }, labelOwn = conference)
+        return UiCall(c, c.state, info, silent, known?.second,
+            d.connectTimeMillis, d.can(Call.Details.CAPABILITY_HOLD), c in pending,
+            hd = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO), wifi = d.hasProperty(Call.Details.PROPERTY_WIFI),
+            tech = d.extras?.getInt(EXTRA_TECH, -1) ?: -1,
+            canMerge = c.conferenceableCalls.isNotEmpty() || d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
+            members = members, sim = app.phoneapps.calls.sim.Sims.label(d.accountHandle))
+    }
+
+    private fun notifyTop() {
         val top = CallState.current
         if (top == null) {
             if (foreground) { stopForeground(STOP_FOREGROUND_REMOVE); foreground = false }
             CallNotifier.cancelCall(this)
         } else {
-            val n = CallNotifier.callNotification(this, top, settings.fullScreenIncoming)
+            val n = CallNotifier.callOrPlain(this, top, settings.fullScreenIncoming)
             if (!foreground && !(top.state == Call.STATE_RINGING && top.silent)) {
                 foreground = runCatching {
                     if (Build.VERSION.SDK_INT >= 30) startForeground(CallNotifier.ID_CALL, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
                     else startForeground(CallNotifier.ID_CALL, n)
                 }.isSuccess
             }
-            CallNotifier.post(this, CallNotifier.ID_CALL, n)
+            if (!CallNotifier.post(this, CallNotifier.ID_CALL, n)) CallNotifier.post(this, CallNotifier.ID_CALL, CallNotifier.plainCall(this, top))
         }
-        updateProx()
+    }
+
+    private fun ringExtras() {
         // Нарастающий звонок силами приложения — пока звонит обычный (не тихий) входящий.
         val ringingLoud = CallState.calls.value.any { it.state == Call.STATE_RINGING && !it.silent }
         if (ringingLoud && settings.rampMode == app.phoneapps.calls.data.RAMP_APP) RingRamp.start(this, settings.rampSeconds) else RingRamp.stop(this)

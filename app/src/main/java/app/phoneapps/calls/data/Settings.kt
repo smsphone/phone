@@ -61,6 +61,8 @@ data class AppSettings(
     val startTab: String = TAB_IDS[0],
     /** «Всегда со звуком»: ключи номеров (Numbers.key). Звонят и на беззвучном, и в «Не беспокоить», и в тихом режиме. */
     val ringAlways: Set<String> = emptySet(),
+    /** Чёрный список: ключи номеров (Numbers.key). Звонки с них сбрасываются; добавляет только сам человек. */
+    val blocked: Set<String> = emptySet(),
     /** Кто ещё «всегда со звуком»: 0 — только отмеченные номера, 1 — и избранные контакты, 2 — и все контакты. */
     val alwaysScope: Int = ALWAYS_MARKED,
     /** Громкость, когда «всегда со звуком» звонит на беззвучном телефоне, % от максимума. */
@@ -139,6 +141,7 @@ class SettingsRepo(private val ctx: Context) {
         val tabOrder = stringPreferencesKey("tab_order")
         val startTab = stringPreferencesKey("start_tab")
         val ringAlways = stringPreferencesKey("ring_always")
+        val blocked = stringPreferencesKey("blocked")
         val alwaysScope = intPreferencesKey("always_scope")
         val alwaysVolume = intPreferencesKey("always_volume")
         val quietMode = intPreferencesKey("quiet_mode")
@@ -169,6 +172,7 @@ class SettingsRepo(private val ctx: Context) {
             p[K.quietMode] = s.quietMode; p[K.quietFrom] = s.quietFrom; p[K.quietTo] = s.quietTo; p[K.quietDays] = s.quietDays
             p[K.quietContacts] = s.quietContacts; p[K.quietRepeat] = s.quietRepeat; p[K.recordMode] = s.recordMode
             p[K.pinned] = s.pinned.joinToString(",")
+            p[K.blocked] = s.blocked.sorted().joinToString(",")
         }
     }
 
@@ -189,6 +193,7 @@ class SettingsRepo(private val ctx: Context) {
             tabOrder = p[K.tabOrder]?.split(',')?.filter { it.isNotBlank() } ?: d.tabOrder,
             startTab = p[K.startTab]?.takeIf { it in TAB_IDS } ?: d.startTab,
             ringAlways = p[K.ringAlways]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: d.ringAlways,
+            blocked = p[K.blocked]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: d.blocked,
             alwaysScope = p[K.alwaysScope] ?: d.alwaysScope, alwaysVolume = p[K.alwaysVolume] ?: d.alwaysVolume,
             quietMode = p[K.quietMode] ?: d.quietMode, quietFrom = p[K.quietFrom] ?: d.quietFrom, quietTo = p[K.quietTo] ?: d.quietTo,
             quietDays = p[K.quietDays] ?: d.quietDays, quietContacts = p[K.quietContacts] ?: d.quietContacts, quietRepeat = p[K.quietRepeat] ?: d.quietRepeat,

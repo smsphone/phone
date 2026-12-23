@@ -77,6 +77,10 @@ object CallsBackupFormat {
             (v as? JSONArray)?.let { a -> (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.filter { c -> c.isDigit() }?.takeIf { k -> k.isNotEmpty() } }.toSet() }
                 ?.let { s.copy(ringAlways = it) }
         }),
+        Field("blocked", { s, o -> o.put("blocked", JSONArray(s.blocked.sorted())) }, { v, s ->
+            (v as? JSONArray)?.let { a -> (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.filter { c -> c.isDigit() }?.takeIf { k -> k.isNotEmpty() } }.toSet() }
+                ?.let { s.copy(blocked = it) }
+        }),
         int("alwaysScope", ALWAYS_MARKED..ALWAYS_ALL_CONTACTS, { it.alwaysScope }) { s, v -> s.copy(alwaysScope = v) },
         int("alwaysVolume", 10..100, { it.alwaysVolume }) { s, v -> s.copy(alwaysVolume = v) },
         int("quietMode", QUIET_OFF..QUIET_ALWAYS, { it.quietMode }) { s, v -> s.copy(quietMode = v) },

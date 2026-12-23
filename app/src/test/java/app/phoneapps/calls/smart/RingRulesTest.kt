@@ -61,6 +61,25 @@ class RingRulesTest {
         assertFalse(RingRules.always(s.copy(alwaysScope = ALWAYS_ALL_CONTACTS), "", isContact = false, starred = false))
     }
 
+    @Test fun blockedByKey() {
+        val s = RingRules.block(AppSettings(ringAlways = setOf("9990000001", "9990000002")), "9990000001")
+        assertEquals(setOf("9990000001"), s.blocked)
+        assertEquals("«всегда со звуком» снимается только с этого номера", setOf("9990000002"), s.ringAlways)
+        // Один номер в любой записи; похожий иностранный и скрытый не попадают.
+        for (n in listOf("+79990000001", "8 (999) 000-00-01", "79990000001")) assertTrue(n, RingRules.blocked(s, Numbers.key(n)))
+        assertFalse(RingRules.blocked(s, Numbers.key("+89990000001")))
+        assertFalse(RingRules.blocked(s, Numbers.key("")))
+        assertEquals(AppSettings(), RingRules.block(AppSettings(), ""))
+    }
+
+    @Test fun blockInput() {
+        assertEquals("9990000001", RingRules.blockKey("8 (999) 000-00-01"))
+        assertEquals("375290000000", RingRules.blockKey("+375 29 000-00-00"))
+        assertEquals("900", RingRules.blockKey("900"))
+        for (bad in listOf("", "abc", "12", "*21*79990000001#", "+79990000001,,1")) assertEquals(bad, null, RingRules.blockKey(bad))
+        for (n in listOf("+79990000001", "+375290000000", "+12025550123", "900")) assertEquals(n, Numbers.fromKey(Numbers.key(n)))
+    }
+
     @Test fun statusText() {
         assertEquals("Сейчас тихо до 07:00", RingRules.statusText(night, at(0, 23, 30)))
         assertEquals("Тихий режим выключен", RingRules.statusText(AppSettings(), at(0, 12)))

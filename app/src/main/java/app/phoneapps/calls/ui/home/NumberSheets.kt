@@ -108,7 +108,7 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
 @Composable
 internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden: () -> Unit, onDeleteFromLog: () -> Unit,
                          onEdit: (Long) -> Unit = {}, onMakeHidden: (Long) -> Unit = {}, onMakeVisible: (Long) -> Unit = {},
-                         always: Boolean = false, onToggleAlways: () -> Unit = {}, pinned: Boolean = false, onTogglePin: () -> Unit = {}) {
+                         always: Boolean = false, onToggleAlways: () -> Unit = {}, blocked: Boolean = false, onToggleBlocked: () -> Unit = {}, pinned: Boolean = false, onTogglePin: () -> Unit = {}) {
     val ctx = LocalContext.current
     var lookEditor by remember { mutableStateOf(false) }
     var askHide by remember { mutableStateOf(false) }
@@ -139,6 +139,7 @@ internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden
                         if (info.hidden) { Spacer(Modifier.width(8.dp)); Icon(Icons.Outlined.Lock, "Скрытый контакт", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
                     }
                     if (info.subtitle.isNotBlank()) Text(info.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (blocked) Text("В чёрном списке: звонки сбрасываются", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -209,10 +210,11 @@ internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden
                         if (pinned) FilledTonalButton(onClick = onTogglePin) { Icon(Icons.Outlined.PushPin, null); Spacer(Modifier.width(6.dp)); Text("Закреплён ✓") }
                         else OutlinedButton(onClick = onTogglePin) { Icon(Icons.Outlined.PushPin, null); Spacer(Modifier.width(6.dp)); Text("Закрепить") }
                     }
-                    // Как звонит этот номер: «всегда со звуком» и «без звука» исключают друг друга.
+                    // Как звонит этот номер: «всегда со звуком», «без звука» и чёрный список исключают друг друга.
                     if (always) FilledTonalButton(onClick = onToggleAlways) { Icon(Icons.Outlined.NotificationsActive, null); Spacer(Modifier.width(6.dp)); Text("Всегда со звуком ✓") }
                     else OutlinedButton(onClick = onToggleAlways) { Icon(Icons.Outlined.NotificationsActive, null); Spacer(Modifier.width(6.dp)); Text("Всегда со звуком") }
                     OutlinedButton(onClick = onToggleHidden) { Icon(if (info.userHidden) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff, null); Spacer(Modifier.width(6.dp)); Text(if (info.userHidden) "Вернуть звук" else "Звонить без звука") }
+                    OutlinedButton(onClick = onToggleBlocked) { Icon(Icons.Outlined.Block, null); Spacer(Modifier.width(6.dp)); Text(if (blocked) "Убрать из чёрного списка" else "В чёрный список") }
                     OutlinedButton(onClick = { lookEditor = true }) { Icon(Icons.Outlined.Palette, null); Spacer(Modifier.width(6.dp)); Text("Иконка и цвет") }
                     // Мелодию контакта играет система, а скрытый контакт ей не виден — поэтому только у обычных.
                     if (info.contactId != null && !info.hidden) OutlinedButton(onClick = {

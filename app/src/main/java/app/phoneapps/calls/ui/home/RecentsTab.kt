@@ -66,7 +66,7 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
     val ctx = LocalContext.current
     // Звонящий сбросил сразу (прозвенело меньше 2,5 с): не красный «Пропущенный», а серое «Сбросили сразу».
     val flash = e.type == CallLog.Calls.MISSED_TYPE && remember(e.id) { app.phoneapps.calls.incall.FlashCalls.isFlash(ctx, app.phoneapps.calls.smart.Numbers.key(e.number), e.date) }
-    val missed = !flash && (e.type == CallLog.Calls.MISSED_TYPE || e.type == CallLog.Calls.REJECTED_TYPE || e.type == CallLog.Calls.BLOCKED_TYPE)
+    val missed = !flash && (e.type == CallLog.Calls.MISSED_TYPE || e.type == CallLog.Calls.REJECTED_TYPE)
     // Больше одной SIM — видно, на какую звонили.
     val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
     val sim = remember(sims, e.simId) { app.phoneapps.calls.sim.Sims.labelById(e.simId) }
@@ -77,6 +77,7 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
         flash -> Triple(Icons.AutoMirrored.Outlined.CallMissed, if (info.contactName == null) "Сбросили сразу · не перезванивайте незнакомым" else "Сбросили сразу", cs.onSurfaceVariant)
         e.type == CallLog.Calls.OUTGOING_TYPE -> Triple(Icons.AutoMirrored.Outlined.CallMade, "Исходящий", cs.primary)
         e.type == CallLog.Calls.INCOMING_TYPE -> Triple(Icons.AutoMirrored.Outlined.CallReceived, "Входящий", Color(0xFF34A853))
+        e.type == CallLog.Calls.BLOCKED_TYPE -> Triple(Icons.Outlined.Block, "Заблокирован", cs.onSurfaceVariant)
         e.type == CallLog.Calls.REJECTED_TYPE -> Triple(Icons.AutoMirrored.Outlined.CallMissed, "Отклонён", cs.error)
         else -> Triple(Icons.AutoMirrored.Outlined.CallMissed, "Пропущенный", cs.error)
     }

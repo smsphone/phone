@@ -17,6 +17,9 @@ object Numbers {
         return if (ru) d.takeLast(10) else d
     }
 
+    /** Ключ (key) → номер для показа и поиска: 10 цифр — российский, длиннее — международный, короче — как есть. */
+    fun fromKey(k: String): String = when { k.length == 10 -> "+7$k"; k.length > 10 -> "+$k"; else -> k }
+
     fun isWithheld(raw: String?) = raw.isNullOrBlank() || key(raw).isEmpty()
 
     /**
@@ -157,7 +160,8 @@ class BankBook(officialJson: String) {
 data class Decision(val silence: Boolean, val reason: String?)
 
 /**
- * Решение по входящему звонку. Звонок никогда не сбрасывается и не блокируется:
+ * Автоматическое решение по входящему звонку. Оно никогда не сбрасывает и не блокирует звонок
+ * (сбрасывает только чёрный список, который ведёт сам человек, — RingRules.blocked):
  * в худшем случае он звонит без звука и уходит в «Тихие», где его видно (ТЗ, CALL03).
  */
 object Screening {

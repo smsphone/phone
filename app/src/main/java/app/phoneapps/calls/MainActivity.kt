@@ -257,8 +257,8 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
         val pinKeys = remember(book, d.contactId, dk) { listOf(dk) + book.rows.firstOrNull { it.id == d.contactId }?.keys.orEmpty() }
         NumberSheet(d, onDismiss = vm::closeDetail,
         onToggleHidden = {
-            // «Без звука» снимает «всегда со звуком» с этого номера.
-            if (!d.userHidden && dk in s.ringAlways) rulesScope.launch { Graph.settings.update { it.copy(ringAlways = it.ringAlways - dk) } }
+            // «Без звука» снимает с этого номера «всегда со звуком» и чёрный список.
+            if (!d.userHidden && (dk in s.ringAlways || dk in s.blocked)) rulesScope.launch { Graph.settings.update { it.copy(ringAlways = it.ringAlways - dk, blocked = it.blocked - dk) } }
             vm.toggleHidden(d)
         },
         pinned = app.phoneapps.calls.data.Pins.isPinned(s.pinned, pinKeys),
@@ -270,9 +270,18 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
         always = dk.isNotEmpty() && dk in s.ringAlways,
         onToggleAlways = {
             if (dk.isNotEmpty()) {
-                rulesScope.launch { Graph.settings.update { it.copy(ringAlways = if (dk in it.ringAlways) it.ringAlways - dk else it.ringAlways + dk) } }
+                rulesScope.launch { Graph.settings.update { if (dk in it.ringAlways) it.copy(ringAlways = it.ringAlways - dk) else it.copy(ringAlways = it.ringAlways + dk, blocked = it.blocked - dk) } }
                 if (dk !in s.ringAlways && d.userHidden) vm.toggleHidden(d)
                 Toast.makeText(ctx, if (dk in s.ringAlways) "Обычный звонок" else "Всегда со звуком: даже на беззвучном и в тихом режиме", Toast.LENGTH_SHORT).show()
+            }
+        },
+        blocked = app.phoneapps.calls.smart.RingRules.blocked(s, dk),
+        onToggleBlocked = {
+            if (dk.isNotEmpty()) {
+                val was = dk in s.blocked
+                rulesScope.launch { Graph.settings.update { if (was) it.copy(blocked = it.blocked - dk) else app.phoneapps.calls.smart.RingRules.block(it, dk) } }
+                if (!was && d.userHidden) vm.toggleHidden(d)
+                Toast.makeText(ctx, if (was) "Убран из чёрного списка" else "В чёрном списке: звонки с этого номера будут сбрасываться", Toast.LENGTH_SHORT).show()
             }
         },
         onDeleteFromLog = { vm.deleteFromLog(d.raw) },

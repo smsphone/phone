@@ -26,7 +26,7 @@ import java.time.LocalDateTime
 
 /**
  * «Режимы звонка»: кто звонит всегда со звуком, кто без звука и когда тихо для всех.
- * Звонки не сбрасываются: «тихий» входящий приходит без звука и виден в «Тихих» и в журнале.
+ * Звонки не сбрасываются (кроме чёрного списка — BlockedScreen): «тихий» входящий приходит без звука и виден в «Тихих» и в журнале.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +46,7 @@ internal fun RingRulesScreen(s: AppSettings, onBack: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Назад") }
                 Text("Режимы звонка", style = MaterialTheme.typography.titleLarge)
             }
-            Text("Звонки не сбрасываются: «тихий» входящий приходит без звука, его видно в уведомлении, в «Тихих» и в журнале.",
+            Text("Эти правила звонки не сбрасывают: «тихий» входящий приходит без звука, его видно в уведомлении, в «Тихих» и в журнале.",
                 style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
 
@@ -134,7 +134,8 @@ internal fun RingRulesScreen(s: AppSettings, onBack: () -> Unit) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 for (t in listOf(
-                    "1. «Всегда со звуком» — звонит, что бы ни было включено.",
+                    "0. Чёрный список — звонок сбрасывается (Настройки → «Чёрный список»).",
+                    "1. «Всегда со звуком» — звонит, что бы ни было включено ниже.",
                     "2. «Звонить без звука» у номера, защита от подделок под банк, спам по базе, незнакомые и скрытые — без звука, если так выбрано.",
                     "3. Тихий режим — без звука для всех, кроме исключений выше.",
                     "4. Остальные звонят как обычно.",
@@ -158,8 +159,8 @@ internal fun RingRulesScreen(s: AppSettings, onBack: () -> Unit) {
     }
 }
 
-/** Ключ номера (10 цифр для российских) → номер для поиска и показа. */
-private fun dial(k: String) = if (k.length == 10) "+7$k" else k
+/** Ключ номера → номер для поиска и показа. */
+internal fun dial(k: String) = app.phoneapps.calls.smart.Numbers.fromKey(k)
 
 @Composable
 private fun Header(t: String, icon: androidx.compose.ui.graphics.vector.ImageVector) =

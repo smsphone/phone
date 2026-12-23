@@ -33,7 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Какая подстраница Настроек открыта поверх списка: "rules" — Режимы звонка, "updates" — Обновления, "volte" — VoLTE, "record" — Запись звонков. */
+/** Какая подстраница Настроек открыта поверх списка: "rules" — Режимы звонка, "blocked" — Чёрный список, "updates" — Обновления, "volte" — VoLTE, "record" — Запись звонков. */
 internal val settingsPage = mutableStateOf<String?>(null)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,6 +46,7 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
     // Подстраницы рисуют свою шапку, шапка «Настройки» над ними скрыта (MainActivity смотрит на settingsPage).
     when (settingsPage.value) {
         "rules" -> { RingRulesScreen(s) { settingsPage.value = null }; return }
+        "blocked" -> { BlockedScreen(s) { settingsPage.value = null }; return }
         "updates" -> { app.phoneapps.calls.update.UpdatesScreen { settingsPage.value = null }; return }
         "volte" -> { app.phoneapps.calls.volte.VolteScreen { settingsPage.value = null }; return }
         "record" -> { app.phoneapps.calls.record.RecordScreen(s) { settingsPage.value = null }; return }
@@ -59,6 +60,12 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
                 headlineContent = { Text("Режимы звонка") },
                 supportingContent = { Text(listOfNotNull(quiet, always, if (s.silenceUnknown) "незнакомые без звука" else null).joinToString(" · ").replaceFirstChar { it.uppercase() }) },
                 leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) })
+        }
+        item {
+            ListItem(modifier = Modifier.clickable { settingsPage.value = "blocked" },
+                headlineContent = { Text("Чёрный список") },
+                supportingContent = { Text(if (s.blocked.isEmpty()) "Пусто. Звонки с номеров из списка сбрасываются" else "Номеров: ${s.blocked.size}. Звонки с них сбрасываются") },
+                leadingContent = { Icon(Icons.Outlined.Block, null) })
         }
         item {
             val up by app.phoneapps.calls.update.Updater.state.collectAsStateWithLifecycle()
@@ -295,7 +302,7 @@ private fun SettingsBackupItems() {
     Column {
         ListItem(modifier = Modifier.clickable(enabled = !busy) { save.launch(app.phoneapps.calls.data.SettingsBackup.fileName()) },
             headlineContent = { Text(if (busy) "Подождите…" else "Экспорт настроек") },
-            supportingContent = { Text(result ?: "Все настройки, номера «без звука», свой порядок контактов, иконки и цвета номеров — одним файлом .json. Без входа в Telegram, фото, журнала и скрытых контактов.") },
+            supportingContent = { Text(result ?: "Все настройки, чёрный список, номера «без звука», свой порядок контактов, иконки и цвета номеров — одним файлом .json. Без входа в Telegram, фото, журнала и скрытых контактов.") },
             leadingContent = { Icon(Icons.Filled.Upload, null) })
         ListItem(modifier = Modifier.clickable(enabled = !busy) { open.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
             headlineContent = { Text("Импорт настроек") },

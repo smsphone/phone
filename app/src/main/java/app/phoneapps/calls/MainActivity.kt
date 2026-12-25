@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Настройки — общий StateFlow из AppContainer, а не новая подписка на DataStore в каждом экране.
             val s by Graph.settingsState.collectAsStateWithLifecycle()
-            AppTheme(s) { Home(s, dialNumber, dialFromLink, addContact, openTab) }
+            AppTheme(s) { Home(s, dialNumber, dialFromLink, addContact, openTab); app.phoneapps.calls.ui.CallPauseDialog() }
         }
     }
 
@@ -81,6 +81,8 @@ class MainActivity : ComponentActivity() {
         Graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.phoneapps.calls.sim.Sims.refresh(applicationContext) }
     }
     override fun onPause() { app.phoneapps.calls.update.Updater.uiVisible = false; super.onPause() }
+    /** Ушли из приложения во время отсчёта — звонок не начинаем (поворот экрана отсчёт не прерывает). */
+    override fun onStop() { if (!isChangingConfigurations) app.phoneapps.calls.ui.CallPause.leave(own = false); super.onStop() }
 
     private fun handle(i: Intent?) {
         // Номер из чужой ссылки: только tel:, только цифры и + * # , ; (невидимые и управляющие символы убираются).
@@ -105,7 +107,7 @@ fun editContact(ctx: android.content.Context, id: Long) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_EDIT, android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id))) }
 }
 
-/** sim — линия, выбранная для этого звонка; null — SIM по умолчанию из настроек телефона (или вопрос на экране разговора). */
+/** Сразу передать звонок системе; нажатия в приложении идут через ui/CallPause.kt (requestCall). sim — линия, выбранная для этого звонка; null — SIM по умолчанию из настроек телефона (или вопрос на экране разговора). */
 fun placeCall(ctx: android.content.Context, number: String, sim: android.telecom.PhoneAccountHandle? = null) {
     val n = number.trim()
     if (n.isEmpty()) return
@@ -229,13 +231,15 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
                     Button(onClick = { roleLauncher.launch(roles.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) { Text("Выбрать") }
                 }
             }
+            // Чаты контактов нужны строкам звонков, только если нажатие открывает WhatsApp или Telegram.
+            val links = if (!settings && tab != Tab.CONTACTS && s.contactTap >= app.phoneapps.calls.data.TAP_WHATSAPP && s.showMessengers) vm.contacts.collectAsStateWithLifecycle().value.msgr else emptyMap()
             if (settings) SettingsScreen(s, onTelegram = { tgSettings = true }) else when (tab) {
                 Tab.RECENT -> {
                     val rows by vm.recents.collectAsStateWithLifecycle()
                     // Новые пропущенные считаются просмотренными, только когда вкладка открыта на экране 2,5 с.
                     val resumed = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle().value.isAtLeast(Lifecycle.State.RESUMED)
                     LaunchedEffect(rows, resumed) { if (resumed && rows.any { it.first.isNew }) { kotlinx.coroutines.delay(2_500); vm.markSeen() } }
-                    RecentsTab(rows) { vm.show(it) }
+                    RecentsTab(rows, s, links, onOpen = { vm.show(it) }, onEdit = edit, onDelete = { vm.deleteEntry(it) { toast("Не удалось удалить: нет доступа к журналу звонков") } })
                 }
                 Tab.CONTACTS -> {
                     val data by vm.contacts.collectAsStateWithLifecycle()
@@ -243,7 +247,7 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
                 }
                 Tab.SILENT -> {
                     val (log, hidden) = vm.silent.collectAsStateWithLifecycle().value
-                    SilentTab(log, hidden, onOpen = { vm.open(it) }, onUnhide = { vm.unhide(it) })
+                    SilentTab(log, hidden, s, links, onOpen = { vm.open(it) }, onUnhide = { vm.unhide(it) }, onEdit = edit, onDelete = { vm.deleteSilenced(it) })
                 }
             }
         }

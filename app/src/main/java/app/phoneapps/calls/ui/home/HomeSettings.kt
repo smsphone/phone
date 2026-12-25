@@ -145,7 +145,8 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
         item { Section("Контакты") }
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("Нажатие на контакт", style = MaterialTheme.typography.bodyLarge)
+                Text("Нажатие на строку", style = MaterialTheme.typography.bodyLarge)
+                Text("Одинаково в «Недавних», «Контактах» и «Тихих». Спаму, похожим на банк и скрытым номерам касание не звонит — открываются сведения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((m, t) in listOf(0 to "Открыть сведения", 1 to "Позвонить", 2 to "Написать SMS", 3 to "Чат WhatsApp", 4 to "Чат Telegram"))
@@ -153,7 +154,9 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
                 }
                 }
                 if (s.contactTap >= 3) Text("Если контакта нет в мессенджере — откроются сведения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Долгое нажатие — изменить контакт", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+                Text("Перед звонком — отсчёт 3 секунды с кнопкой «Отменить»: до его конца вызов не уходит. Экстренные номера набираются сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text("Долгое нажатие — меню: подробнее, позвонить, SMS, изменить контакт, удалить запись.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text("Чем изменять контакт", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((m, t) in listOf(0 to "Системный редактор", 1 to "Свой редактор"))
                         FilterChip(s.contactEditor == m, onClick = { set { it.copy(contactEditor = m) } }, label = { Text(t) })

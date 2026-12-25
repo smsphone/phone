@@ -63,5 +63,6 @@ class LocalStore(ctx: Context) : SQLiteOpenHelper(ctx, "calls.db", null, 1) {
      */
     fun silencedAt(key: String, callTime: Long, windowMs: Long = 60_000L): Boolean =
         silenced().any { kotlin.math.abs(it.time - callTime) <= windowMs && app.phoneapps.calls.smart.Numbers.key(it.number) == key }
+    fun deleteSilenced(id: Long) { writableDatabase.delete("silenced", "id=?", arrayOf(id.toString())) }
     fun clearSilenced() { writableDatabase.delete("silenced", null, null) }
 }

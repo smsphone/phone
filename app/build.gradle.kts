@@ -19,8 +19,8 @@ android {
         applicationId = "app.phoneapps.calls"
         minSdk = 29
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.15.0"
+        versionCode = 44
+        versionName = "0.16.0"
         // Откуда «Телефон» берёт свои обновления: GitHub-репозиторий «владелец/имя» (gradle.properties: updateRepo=...).
         buildConfigField("String", "UPDATE_REPO", "\"" + (project.findProperty("updateRepo")?.toString() ?: "") + "\"")
     }

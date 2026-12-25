@@ -47,6 +47,8 @@ data class CallerInfo(
 
     val technical get() = Numbers.technical(raw)
     val withheld get() = Numbers.isWithheld(raw)
+    /** Не контакт, и номер — спам, с жалобами или похож на банковский: касание строки ему не перезванивает. */
+    val risky get() = contactName == null && (lookalikeOf != null || verdict?.level.let { it == Level.SPAM || it == Level.SUSPICIOUS })
     /** Имя из непроверенного источника, если оно не подозрительное (без банка и цифр). */
     private fun shown(n: String?) = n?.takeIf { it !in riskyNames }
     private val labelShown get() = if (labelOwn) networkLabel else shown(networkLabel)

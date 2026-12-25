@@ -1,18 +1,19 @@
 package app.phoneapps.calls.ui.home
 
 import android.provider.CallLog
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMade
 import androidx.compose.material.icons.automirrored.outlined.CallMissed
 import androidx.compose.material.icons.automirrored.outlined.CallReceived
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,9 +24,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.phoneapps.calls.data.AppSettings
 import app.phoneapps.calls.data.LogEntry
+import app.phoneapps.calls.data.MessengerLink
 import app.phoneapps.calls.data.Recents
-import app.phoneapps.calls.placeCall
 import app.phoneapps.calls.smart.CallerInfo
 import app.phoneapps.calls.ui.Avatar
 import app.phoneapps.calls.ui.GroupHeader
@@ -34,16 +36,25 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** links — мессенджеры контактов по id; нужны, только если нажатие открывает чат. */
 @Composable
-internal fun RecentsTab(rows: List<Pair<LogEntry, CallerInfo>>, onOpen: (CallerInfo) -> Unit) {
+internal fun RecentsTab(rows: List<Pair<LogEntry, CallerInfo>>, s: AppSettings, links: Map<Long, List<MessengerLink>>,
+                        onOpen: (CallerInfo) -> Unit, onEdit: (Long) -> Unit, onDelete: (LogEntry) -> Unit) {
     val ctx = LocalContext.current
     if (rows.isEmpty()) { Empty(if (Recents.allowed(ctx)) "Журнал звонков пуст" else "Нет доступа к журналу звонков"); return }
     // По дням: «Сегодня», «Вчера», дальше дата — так проще найти нужный звонок.
     val groups = remember(rows) { rows.groupBy { dayLabel(it.first.date) }.toList() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        for ((day, list) in groups) {
+    // Список держится за ключ верхней строки, и первый звонок нового дня вставал бы выше экрана. Стояли в начале — там и остаёмся.
+    val list = rememberLazyListState()
+    val top = rows.first().first.id
+    val shownTop = remember { longArrayOf(top) }
+    SideEffect { if (shownTop[0] != top) { shownTop[0] = top; if (list.firstVisibleItemIndex == 0) list.requestScrollToItem(0) } }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 96.dp)) {
+        for ((day, calls) in groups) {
             item(key = "h_" + day) { GroupHeader(day) }
-            itemsIndexed(list, key = { _, it -> it.first.id }) { i, (e, info) -> CallRow(e, info, Modifier.segment(i, list.size)) { onOpen(info) } }
+            itemsIndexed(calls, key = { _, it -> it.first.id }) { i, (e, info) ->
+                CallRow(e, info, s.contactTap, links[info.contactId].orEmpty(), Modifier.animateItem().segment(i, calls.size), { onOpen(info) }, onEdit) { onDelete(e) }
+            }
         }
     }
 }
@@ -60,8 +71,9 @@ private fun dayLabel(t: Long): String {
     return dayFmt.format(java.util.Date(t)).replaceFirstChar { it.uppercase() }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun CallRow(e: LogEntry, info: CallerInfo, mode: Int, links: List<MessengerLink>, modifier: Modifier, onDetails: () -> Unit, onEdit: (Long) -> Unit, onDelete: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     // Звонящий сбросил сразу (прозвенело меньше 2,5 с): не красный «Пропущенный», а серое «Сбросили сразу».
@@ -81,8 +93,12 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
         e.type == CallLog.Calls.REJECTED_TYPE -> Triple(Icons.AutoMirrored.Outlined.CallMissed, "Отклонён", cs.error)
         else -> Triple(Icons.AutoMirrored.Outlined.CallMissed, "Пропущенный", cs.error)
     }
-    ListItem(
-        modifier = modifier.clickable(onClick = onClick),
+    // «Сбросили сразу» с незнакомого номера: на перезвон и рассчитано, поэтому касание открывает сведения.
+    val chat = tapChat(mode, links)
+    val tap = rowTap(mode, info.withheld, info.risky || flash && info.contactName == null, chat != null)
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) { ListItem(
+        modifier = Modifier.combinedClickable(onLongClickLabel = "Меню", onLongClick = { menu = true }) { runTap(ctx, tap, e.number, chat, onDetails) },
         colors = ListItemDefaults.colors(containerColor = if (fresh) cs.errorContainer.copy(alpha = 0.55f) else Color.Transparent),
         leadingContent = { Avatar(info, 46.dp) },
         headlineContent = {
@@ -105,10 +121,10 @@ private fun CallRow(e: LogEntry, info: CallerInfo, modifier: Modifier = Modifier
                 }
             }
         },
-        trailingContent = {
-            FilledTonalIconButton(onClick = { placeCall(ctx, e.number) }, enabled = !info.withheld) { Icon(Icons.Filled.Call, "Позвонить") }
-        },
+        trailingContent = { RowButton(tap, e.number, info.withheld, onDetails) },
     )
+        RowMenu(menu, { menu = false }, info, onDetails, onEdit, if (e.count > 1) "Удалить записи (${e.count})" else "Удалить запись", onDelete)
+    }
 }
 
 private fun dur(s: Long) = if (s >= 60) "${s / 60} мин ${s % 60} с" else "$s с"

@@ -34,7 +34,6 @@ import app.phoneapps.calls.Graph
 import app.phoneapps.calls.data.AppSettings
 import app.phoneapps.calls.data.ContactOrder
 import app.phoneapps.calls.data.HiddenContacts
-import app.phoneapps.calls.placeCall
 import app.phoneapps.calls.smart.CallerInfo
 import app.phoneapps.calls.smart.Numbers
 import app.phoneapps.calls.ui.Avatar
@@ -183,25 +182,14 @@ internal data class ContactsData(val rows: List<ContactRow> = emptyList(), val f
 @Composable
 private fun ContactItem(c: ContactRow, s: AppSettings, ctx: android.content.Context, onOpen: (String) -> Unit, onEdit: (Long) -> Unit, modifier: Modifier,
                         links: List<app.phoneapps.calls.data.MessengerLink> = emptyList(), pin: Boolean = false) {
-    fun chat(m: Set<app.phoneapps.calls.data.Messenger>) = links.firstOrNull { it.messenger in m && it.kind == app.phoneapps.calls.data.LinkKind.CHAT }
-    val wa = setOf(app.phoneapps.calls.data.Messenger.WHATSAPP, app.phoneapps.calls.data.Messenger.WA_BUSINESS)
-    val tg = setOf(app.phoneapps.calls.data.Messenger.TELEGRAM)
-    val tap: () -> Unit = {
-        when (s.contactTap) {
-            app.phoneapps.calls.data.TAP_CALL -> placeCall(ctx, c.number)
-            app.phoneapps.calls.data.TAP_SMS -> if (app.phoneapps.calls.BuildConfig.DEMO) app.phoneapps.calls.demo.DemoMode.toast(ctx) else runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + c.number))) }
-            app.phoneapps.calls.data.TAP_WHATSAPP -> chat(wa)?.let { app.phoneapps.calls.data.Messengers.open(ctx, it) } ?: onOpen(c.number)
-            app.phoneapps.calls.data.TAP_TELEGRAM -> chat(tg)?.let { app.phoneapps.calls.data.Messengers.open(ctx, it) } ?: onOpen(c.number)
-            else -> onOpen(c.number)
-        }
-    }
+    val chat = tapChat(s.contactTap, links)
+    val tap = rowTap(s.contactTap, withheld = false, risky = false, hasChat = chat != null)
+    val details = { onOpen(c.number) }
+    var menu by remember { mutableStateOf(false) }
     val info = remember(c.id, c.number, c.photo, c.hidden) { CallerInfo(c.number, c.name, c.id, null, c.photo, null, null, false, hidden = c.hidden) }
-    ListItem(
+    Box(modifier) { ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.combinedClickable(
-            onClick = tap,
-            onLongClick = { onEdit(c.id) },
-        ),
+        modifier = Modifier.combinedClickable(onLongClickLabel = "Меню", onLongClick = { menu = true }) { runTap(ctx, tap, c.number, chat, details) },
         leadingContent = { Avatar(info, 44.dp) },
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,11 +204,8 @@ private fun ContactItem(c: ContactRow, s: AppSettings, ctx: android.content.Cont
             }
         },
         supportingContent = { Text(Numbers.technical(c.number), maxLines = 1) },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (s.contactTap != app.phoneapps.calls.data.TAP_DETAILS) IconButton(onClick = { onOpen(c.number) }) { Icon(Icons.Outlined.Info, "Сведения") }
-                else FilledTonalIconButton(onClick = { placeCall(ctx, c.number) }) { Icon(Icons.Filled.Call, "Позвонить") }
-            }
-        },
+        trailingContent = { RowButton(tap, c.number, withheld = false, details) },
     )
+        RowMenu(menu, { menu = false }, info, details, onEdit)
+    }
 }

@@ -119,6 +119,14 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity="app.phoneapps.calls.incall" />
+        <!-- Отсчёт перед «Перезвонить» из уведомления: прозрачное окно поверх текущего экрана. -->
+        <activity
+            android:name=".ui.CallPauseActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Calls.Pause"
+            android:taskAffinity="app.phoneapps.calls.pause" />
         <!-- Простой экран звонка: вместо обычного, если приложение упало во время этого звонка (CrashGuard). -->
         <activity
             android:name=".incall.SafeCallActivity"

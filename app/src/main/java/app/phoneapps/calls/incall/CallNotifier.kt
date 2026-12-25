@@ -146,10 +146,10 @@ object CallNotifier {
         val one = count <= 1 && number.isNotBlank() && !info.withheld
         // «Перезвонить» не предлагаем спаму, номерам с жалобами и похожим на банковские: перезвон им и нужен мошенникам.
         val risky = info.lookalikeOf != null || info.verdict?.level.let { it == Level.SPAM || it == Level.SUSPICIOUS }
-        // Обычный номер — звонок через свой приёмник (он не экспортирован), а не неявным ACTION_CALL.
+        // Обычный номер — отсчёт с «Отменить» в своём окне (оно не экспортировано), затем звонок.
         // Остальное (служебные коды и т. п.) только открывается в наборе: звонит пользователь сам, после предупреждения.
-        val call = if (!one || risky) null else if (Numbers.callable(number) != null) PendingIntent.getBroadcast(ctx, 13,
-            Intent(ctx, CallActionReceiver::class.java).setAction(CallActionReceiver.CALLBACK).putExtra(CallActionReceiver.EXTRA_NUMBER, number),
+        val call = if (!one || risky) null else if (Numbers.callable(number) != null) PendingIntent.getActivity(ctx, 13,
+            app.phoneapps.calls.ui.CallPauseActivity.intent(ctx, number),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             else PendingIntent.getActivity(ctx, 13, CallActionReceiver.dialIntent(ctx, number), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val sms = if (one) PendingIntent.getActivity(ctx, 14, Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

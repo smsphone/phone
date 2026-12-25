@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.phoneapps.calls.Graph
-import app.phoneapps.calls.placeCall
+import app.phoneapps.calls.ui.requestCall
 import app.phoneapps.calls.smart.CallerInfo
 import app.phoneapps.calls.smart.Numbers
 import app.phoneapps.calls.ui.Avatar
@@ -61,7 +61,7 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
         icon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
         title = { Text("Набрать служебный код?") },
         text = { Text("Код «$num» пришёл из ссылки. Он может, например, включить переадресацию ваших звонков на чужой номер. Набирайте, только если знаете, что он делает.") },
-        confirmButton = { TextButton(onClick = { askCode = false; placeCall(ctx, num, sim?.handle); onDismiss() }) { Text("Набрать код", color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { askCode = false; requestCall(ctx, num, sim?.handle); onDismiss() }) { Text("Набрать код", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { askCode = false }) { Text("Отмена") } })
     // Поиск контакта и банка — в фоне и с паузой 150 мс, чтобы быстрый набор не тормозил клавиатуру.
     val info = produceState<CallerInfo?>(null, num) {
@@ -97,7 +97,7 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
                 for (s in sims) FilterChip(selected = s.handle == sim?.handle, onClick = { sim = if (s.handle == sim?.handle) null else s }, label = { Text(s.label) })
             }
             Spacer(Modifier.height(16.dp))
-            FloatingActionButton(onClick = { if (serviceCode) askCode = true else { placeCall(ctx, num, sim?.handle); onDismiss() } }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
+            FloatingActionButton(onClick = { if (serviceCode) askCode = true else { requestCall(ctx, num, sim?.handle); onDismiss() } }, containerColor = androidx.compose.ui.graphics.Color(0xFF2E7D32),
                 contentColor = androidx.compose.ui.graphics.Color.White) { Icon(Icons.Filled.Call, "Позвонить") }
             Spacer(Modifier.height(16.dp))
         }
@@ -195,10 +195,10 @@ internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden
             }
             if (!info.withheld) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { placeCall(ctx, info.raw); onDismiss() }) { Icon(Icons.Filled.Call, null); Spacer(Modifier.width(6.dp)); Text("Позвонить") }
+                    FilledTonalButton(onClick = { requestCall(ctx, info.raw); onDismiss() }) { Icon(Icons.Filled.Call, null); Spacer(Modifier.width(6.dp)); Text("Позвонить") }
                     // Больше одной SIM: позвонить с нужной, не меняя настройку телефона.
                     val sims by app.phoneapps.calls.sim.Sims.state.collectAsStateWithLifecycle()
-                    if (sims.size > 1) for (s in sims) OutlinedButton(onClick = { placeCall(ctx, info.raw, s.handle); onDismiss() }) {
+                    if (sims.size > 1) for (s in sims) OutlinedButton(onClick = { requestCall(ctx, info.raw, s.handle); onDismiss() }) {
                         Icon(Icons.Outlined.SimCard, null); Spacer(Modifier.width(6.dp)); Text(s.label)
                     }
                     OutlinedButton(onClick = {

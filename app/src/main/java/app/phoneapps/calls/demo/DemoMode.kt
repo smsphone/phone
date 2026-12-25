@@ -33,6 +33,8 @@ object DemoMode {
     /** «Сейчас» для всех демо-дат: одно на запуск, чтобы список не прыгал. */
     private val base = System.currentTimeMillis()
     private val removed = ConcurrentHashMap.newKeySet<String>()
+    /** Удалённые строки: id звонка в callLog(), у «Тихих» — отрицательный. */
+    private val removedIds = ConcurrentHashMap.newKeySet<Long>()
     @Volatile private var seen = false
 
     fun toast(ctx: Context) {
@@ -44,7 +46,7 @@ object DemoMode {
 
     /** Журнал звонков, новые первыми (как ответ провайдера CallLog до склейки). */
     fun callLog(): List<LogEntry> = DemoData.calls.mapIndexedNotNull { i, c ->
-        if (Numbers.key(c.number) in removed) return@mapIndexedNotNull null
+        if (Numbers.key(c.number) in removed || i + 1L in removedIds) return@mapIndexedNotNull null
         LogEntry(
             id = i + 1L, number = c.number, date = time(c.minutesAgo), duration = c.durationSec.toLong(),
             type = when (c.type) {
@@ -57,9 +59,10 @@ object DemoMode {
         )
     }
 
-    fun newMissedCount(): Int = if (seen) 0 else DemoData.calls.count { it.new && it.silenced == null && Numbers.key(it.number) !in removed }
+    fun newMissedCount(): Int = if (seen) 0 else DemoData.calls.withIndex().count { (i, c) -> c.new && c.silenced == null && Numbers.key(c.number) !in removed && i + 1L !in removedIds }
     fun markSeen() { seen = true }
     fun deleteFromLog(number: String) { removed += Numbers.key(number) }
+    fun deleteCalls(ids: List<Long>) { removedIds += ids }
 
     /** Сколько раз звонили по номеру (сортировка «Частые»). */
     fun frequency(): Map<String, Int> = DemoData.calls.groupingBy { Numbers.key(it.number) }.eachCount()
@@ -89,7 +92,7 @@ object DemoMode {
 
     /** «Тихие»: звонки из демо-журнала, которые прозвонили без звука. */
     fun silenced(): List<SilencedCall> = DemoData.calls.mapIndexedNotNull { i, c ->
-        val reason = c.silenced ?: return@mapIndexedNotNull null
+        val reason = c.silenced?.takeIf { -(i + 1L) !in removedIds } ?: return@mapIndexedNotNull null
         SilencedCall(-(i + 1L), c.number, time(c.minutesAgo), reason, if (Numbers.isWithheld(c.number)) "Номер скрыт" else Numbers.technical(c.number))
     }
 }

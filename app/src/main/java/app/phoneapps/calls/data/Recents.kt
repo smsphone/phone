@@ -14,7 +14,9 @@ data class LogEntry(val id: Long, val number: String, val date: Long, val durati
     /** Пропущенный, который ещё не смотрели на вкладке «Недавние» (CallLog.Calls.NEW). */
     val isNew: Boolean = false,
     /** Линия звонка (Sim.id); подпись — Sims.labelById. */
-    val simId: String? = null)
+    val simId: String? = null,
+    /** Все звонки, склеенные в эту строку: удаление убирает их вместе. */
+    val ids: List<Long> = listOf(id))
 
 object Recents {
     fun allowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
@@ -47,7 +49,7 @@ object Recents {
         for (e in raw) {
             val last = out.lastOrNull()
             if (last != null && Numbers.key(last.number) == Numbers.key(e.number) && last.type == e.type && last.date - e.date < 6 * 3600_000L)
-                out[out.lastIndex] = last.copy(count = last.count + 1, isNew = last.isNew || e.isNew)
+                out[out.lastIndex] = last.copy(count = last.count + 1, isNew = last.isNew || e.isNew, ids = last.ids + e.ids)
             else out += e
         }
         return out
@@ -80,6 +82,14 @@ object Recents {
             ctx.contentResolver.update(CallLog.Calls.CONTENT_URI, ContentValues().apply { put(CallLog.Calls.NEW, 0); put(CallLog.Calls.IS_READ, 1) },
                 "${CallLog.Calls.TYPE}=? AND ${CallLog.Calls.NEW}=1", arrayOf(CallLog.Calls.MISSED_TYPE.toString()))
         }
+    }
+
+    /** Удалить одну строку «Недавних» (со всеми склеенными звонками). false — журнал не изменился. */
+    fun deleteEntry(ctx: Context, ids: List<Long>): Boolean {
+        if (BuildConfig.DEMO) { DemoMode.deleteCalls(ids); return true }
+        return ids.chunked(200).sumOf { part ->
+            runCatching { ctx.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID} IN (${part.joinToString(",")})", null) }.getOrDefault(0)
+        } > 0
     }
 
     fun delete(ctx: Context, number: String) {

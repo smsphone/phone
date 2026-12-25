@@ -34,6 +34,10 @@
             android:name="app.phoneapps.calls.incall.InCallActivity"
             android:taskAffinity="app.phoneapps.calls.demo.incall"
             tools:replace="android:taskAffinity" />
+        <activity
+            android:name="app.phoneapps.calls.ui.CallPauseActivity"
+            android:taskAffinity="app.phoneapps.calls.demo.pause"
+            tools:replace="android:taskAffinity" />
         <activity android:name="app.phoneapps.calls.ui.AvatarImportActivity" tools:node="remove" />
         <service android:name="app.phoneapps.calls.incall.CallService" tools:node="remove" />
         <service android:name="app.phoneapps.calls.screen.ScreeningService" tools:node="remove" />

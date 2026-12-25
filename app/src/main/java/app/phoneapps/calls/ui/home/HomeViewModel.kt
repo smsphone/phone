@@ -97,8 +97,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val silent: StateFlow<Pair<List<SilencedCall>, List<HiddenNumber>>> =
-        onEachGeneration(emptyList<SilencedCall>() to emptyList()) { (if (BuildConfig.DEMO) DemoMode.silenced() + c.store.silenced() else c.store.silenced()) to c.store.hidden() }
+    val silent: StateFlow<Pair<List<Pair<SilencedCall, CallerInfo>>, List<HiddenNumber>>> =
+        onEachGeneration(emptyList<Pair<SilencedCall, CallerInfo>>() to emptyList()) {
+            val keys = c.store.hiddenKeys()
+            // Сведения о номере нужны нажатию и меню (контакт, спам, скрытый номер); в Telegram отсюда не спрашиваем.
+            (if (BuildConfig.DEMO) DemoMode.silenced() + c.store.silenced() else c.store.silenced())
+                .map { it to c.identify.info(it.number, hidden = keys, askTg = false) } to c.store.hidden()
+        }
 
     // Контакты меняются (в т.ч. когда WhatsApp/Telegram досинхронизировали свои записи) — список обновляется сам,
     // с паузой 400 мс, чтобы пачка изменений дала одно чтение. Скрытые контакты — свой поток из хранилища.
@@ -178,6 +183,19 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val r = runCatching { HiddenContacts.unhide(getApplication(), hiddenId) }
             onResult(r.fold({ "Контакт перенесён в контакты телефона" }, { "Не удалось перенести: " + (it.message ?: it.javaClass.simpleName) }))
             c.identify.clearCache(); refresh(); reloadDetail(raw)
+        }
+    }
+
+    /** «Удалить» в меню строки «Недавних». */
+    fun deleteEntry(e: LogEntry, onFail: () -> Unit) {
+        viewModelScope.launch { if (!withContext(Dispatchers.IO) { Recents.deleteEntry(getApplication(), e.ids) }) onFail(); refresh() }
+    }
+
+    /** «Удалить» в меню строки «Тихих»: сам журнал звонков не меняется. */
+    fun deleteSilenced(e: SilencedCall) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { if (BuildConfig.DEMO) DemoMode.deleteCalls(listOf(e.id)) else c.store.deleteSilenced(e.id) }
+            refresh()
         }
     }
 

@@ -43,11 +43,11 @@ data class AppSettings(
     /** Нарастающий звонок: 0 — выкл, 1 — системный (Pixel и др.), 2 — силами приложения. */
     val rampMode: Int = RAMP_APP,
     val rampSeconds: Int = 15,
-    /** Нажатие на контакт: 0 — сведения, 1 — сразу звонок. */
+    /** Нажатие на строку «Недавних», «Контактов» и «Тихих»: TAP_* (ui/home/RowActions.kt). */
     val contactTap: Int = 0,
     /** Сортировка контактов: 0 — А–Я, 1 — частые, 2 — свой порядок. */
     val contactSort: Int = 0,
-    /** Долгое нажатие на контакт: 0 — системное «Изменить контакт», 1 — свой редактор. */
+    /** «Изменить контакт»: 0 — системное «Изменить контакт», 1 — свой редактор. */
     val contactEditor: Int = 0,
     /** Показывать WhatsApp/Telegram у контактов (по записям, которые мессенджеры сами добавили в контакты). */
     val showMessengers: Boolean = true,
@@ -90,7 +90,7 @@ data class AppSettings(
 val TAB_IDS = listOf("RECENT", "CONTACTS", "SILENT")
 val TAB_TITLES = mapOf("RECENT" to "Недавние", "CONTACTS" to "Контакты", "SILENT" to "Тихие")
 
-/** Что делает нажатие на контакт. */
+/** Что делает нажатие на строку списка. */
 const val TAP_DETAILS = 0
 const val TAP_CALL = 1
 const val TAP_SMS = 2

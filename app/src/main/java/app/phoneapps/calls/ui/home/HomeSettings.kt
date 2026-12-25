@@ -154,8 +154,10 @@ internal fun SettingsScreen(s: AppSettings, onTelegram: () -> Unit) {
                 }
                 }
                 if (s.contactTap >= 3) Text("Если контакта нет в мессенджере — откроются сведения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Перед звонком — отсчёт 3 секунды с кнопкой «Отменить»: до его конца вызов не уходит. Экстренные номера набираются сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 Text("Долгое нажатие — меню: подробнее, позвонить, SMS, изменить контакт, удалить запись.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text("Отсчёт перед звонком", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+                Text("Пока он идёт, вызов можно отменить: у собеседника не зазвонит. Для отдельного человека своё время — в его карточке, кнопка «Отсчёт». Экстренные номера набираются сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PauseSlider(s.callPause) { v -> set { it.copy(callPause = v) } }
                 Text("Чем изменять контакт", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((m, t) in listOf(0 to "Системный редактор", 1 to "Свой редактор"))

@@ -108,10 +108,13 @@ internal fun DialSheet(start: String, fromLink: Boolean = false, onDismiss: () -
 @Composable
 internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden: () -> Unit, onDeleteFromLog: () -> Unit,
                          onEdit: (Long) -> Unit = {}, onMakeHidden: (Long) -> Unit = {}, onMakeVisible: (Long) -> Unit = {},
-                         always: Boolean = false, onToggleAlways: () -> Unit = {}, blocked: Boolean = false, onToggleBlocked: () -> Unit = {}, pinned: Boolean = false, onTogglePin: () -> Unit = {}) {
+                         always: Boolean = false, onToggleAlways: () -> Unit = {}, blocked: Boolean = false, onToggleBlocked: () -> Unit = {}, pinned: Boolean = false, onTogglePin: () -> Unit = {},
+                         pause: Int? = null, commonPause: Int = 0, onPause: (Int?) -> Unit = {}) {
     val ctx = LocalContext.current
     var lookEditor by remember { mutableStateOf(false) }
     var askHide by remember { mutableStateOf(false) }
+    var askPause by remember { mutableStateOf(false) }
+    if (askPause) PauseDialog(info.title, pause, commonPause, onDismiss = { askPause = false }) { askPause = false; onPause(it) }
     var askUnhide by remember { mutableStateOf(false) }
     if (askHide) info.contactId?.let { id -> MakeHiddenDialog(info.title, onDismiss = { askHide = false }) { askHide = false; onMakeHidden(id) } }
     if (askUnhide) info.contactId?.let { id -> MakeVisibleDialog(info.title, onDismiss = { askUnhide = false }) { askUnhide = false; onMakeVisible(id) } }
@@ -205,6 +208,9 @@ internal fun NumberSheet(info: CallerInfo, onDismiss: () -> Unit, onToggleHidden
                         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Номер", Numbers.e164(info.raw) ?: info.raw))
                         Toast.makeText(ctx, "Номер скопирован", Toast.LENGTH_SHORT).show()
                     }) { Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(6.dp)); Text("Копировать") }
+                    // Свой отсчёт перед звонком этому человеку; без ✓ — общий из настроек.
+                    if (pause != null) FilledTonalButton(onClick = { askPause = true }) { Icon(Icons.Outlined.Timer, null); Spacer(Modifier.width(6.dp)); Text("Отсчёт: ${app.phoneapps.calls.data.CallPauses.label(pause)} ✓") }
+                    else OutlinedButton(onClick = { askPause = true }) { Icon(Icons.Outlined.Timer, null); Spacer(Modifier.width(6.dp)); Text("Отсчёт: ${app.phoneapps.calls.data.CallPauses.label(commonPause)}") }
                     // Закрепить можно только контакт: он встанет вверху вкладки «Контакты».
                     if (info.contactId != null) {
                         if (pinned) FilledTonalButton(onClick = onTogglePin) { Icon(Icons.Outlined.PushPin, null); Spacer(Modifier.width(6.dp)); Text("Закреплён ✓") }

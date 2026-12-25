@@ -81,6 +81,10 @@ data class AppSettings(
     val recordMode: Int = REC_OFF,
     /** Закреплённые контакты (Pins): ключи номеров, вверху вкладки «Контакты» в порядке закрепления. */
     val pinned: List<String> = emptyList(),
+    /** Отсчёт перед звонком, секунды; 0 — звонить сразу (CallPauses). */
+    val callPause: Int = 3,
+    /** Свой отсчёт у отдельных людей: ключ номера (Numbers.key) → секунды. */
+    val callPauseBy: Map<String, Int> = emptyMap(),
 ) {
     /** Порядок вкладок без мусора: неизвестные id убраны, недостающие добавлены в конец. */
     val tabs: List<String> get() = (tabOrder.filter { it in TAB_IDS } + TAB_IDS).distinct()
@@ -152,6 +156,8 @@ class SettingsRepo(private val ctx: Context) {
         val quietRepeat = booleanPreferencesKey("quiet_repeat")
         val recordMode = intPreferencesKey("record_mode")
         val pinned = stringPreferencesKey("pinned")
+        val callPause = intPreferencesKey("call_pause")
+        val callPauseBy = stringPreferencesKey("call_pause_by")
     }
 
     val flow: Flow<AppSettings> = ctx.ds.data.catch { emit(emptyPreferences()) }.map { read(it) }
@@ -172,6 +178,7 @@ class SettingsRepo(private val ctx: Context) {
             p[K.quietMode] = s.quietMode; p[K.quietFrom] = s.quietFrom; p[K.quietTo] = s.quietTo; p[K.quietDays] = s.quietDays
             p[K.quietContacts] = s.quietContacts; p[K.quietRepeat] = s.quietRepeat; p[K.recordMode] = s.recordMode
             p[K.pinned] = s.pinned.joinToString(",")
+            p[K.callPause] = s.callPause; p[K.callPauseBy] = CallPauses.encode(s.callPauseBy)
             p[K.blocked] = s.blocked.sorted().joinToString(",")
         }
     }
@@ -199,6 +206,7 @@ class SettingsRepo(private val ctx: Context) {
             quietDays = p[K.quietDays] ?: d.quietDays, quietContacts = p[K.quietContacts] ?: d.quietContacts, quietRepeat = p[K.quietRepeat] ?: d.quietRepeat,
             recordMode = p[K.recordMode] ?: d.recordMode,
             pinned = p[K.pinned]?.split(',')?.filter { it.isNotBlank() } ?: d.pinned,
+            callPause = p[K.callPause] ?: d.callPause, callPauseBy = p[K.callPauseBy]?.let(CallPauses::decode) ?: d.callPauseBy,
         )
     }
 }

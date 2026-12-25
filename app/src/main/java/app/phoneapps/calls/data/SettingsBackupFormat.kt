@@ -94,6 +94,14 @@ object CallsBackupFormat {
             (v as? JSONArray)?.let { a -> (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.filter { c -> c.isDigit() }?.takeIf { k -> k.isNotEmpty() } }.distinct() }
                 ?.let { s.copy(pinned = it) }
         }),
+        int("callPause", 0..CallPauses.MAX, { it.callPause }) { s, v -> s.copy(callPause = v) },
+        Field("callPauseBy", { s, o -> o.put("callPauseBy", JSONObject(s.callPauseBy.toSortedMap() as Map<*, *>)) }, { v, s ->
+            (v as? JSONObject)?.let { o ->
+                val by = LinkedHashMap<String, Int>()
+                for (k in o.keys()) { val n = asInt(o.opt(k)); if (n != null && n in 0..CallPauses.MAX && k.isNotEmpty() && k.all { it.isDigit() }) by[k] = n }
+                s.copy(callPauseBy = by)
+            }
+        }),
     )
 
     /** Имена полей настроек в файле (для теста: ни одно поле AppSettings не забыто). */

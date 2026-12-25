@@ -11,7 +11,7 @@ class CallPauseTest {
     @After fun clear() = CallPause.cancel()
 
     @Test fun cancelledCallIsNeverDialed() {
-        CallPause.start("+70000000001", null, 0)
+        CallPause.start("+70000000001", null, 0, 3)
         val p = CallPause.state.value!!
         CallPause.cancel()
         assertFalse(CallPause.take(p))
@@ -19,22 +19,22 @@ class CallPauseTest {
     }
 
     @Test fun callIsDialedOnce() {
-        CallPause.start("+70000000001", null, 0)
+        CallPause.start("+70000000001", null, 0, 3)
         val p = CallPause.state.value!!
         assertTrue(CallPause.take(p))
         assertFalse(CallPause.take(p))
     }
 
     @Test fun oldCountdownDoesNotDialNewCall() {
-        CallPause.start("+70000000001", null, 0)
+        CallPause.start("+70000000001", null, 0, 3)
         val old = CallPause.state.value!!
-        CallPause.start("+70000000001", null, 500)
+        CallPause.start("+70000000001", null, 500, 3)
         assertFalse(CallPause.take(old))
         assertTrue(CallPause.take(CallPause.state.value!!))
     }
 
     @Test fun closingOtherScreenKeepsCountdown() {
-        CallPause.start("+70000000001", null, 0, own = true)
+        CallPause.start("+70000000001", null, 0, 3, own = true)
         CallPause.leave(own = false)
         assertTrue(CallPause.state.value != null)
         CallPause.leave(own = true)

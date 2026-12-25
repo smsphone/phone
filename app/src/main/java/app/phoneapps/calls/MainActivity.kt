@@ -271,6 +271,8 @@ private fun Home(s: AppSettings, dialNumber: MutableState<String?>, dialFromLink
             rulesScope.launch { Graph.settings.update { it.copy(pinned = app.phoneapps.calls.data.Pins.toggle(it.pinned, dk, pinKeys)) } }
             Toast.makeText(ctx, if (was) "Контакт откреплён" else "Закреплён вверху вкладки «Контакты»", Toast.LENGTH_SHORT).show()
         },
+        pause = app.phoneapps.calls.data.CallPauses.own(s.callPauseBy, pinKeys), commonPause = s.callPause,
+        onPause = { sec -> rulesScope.launch { Graph.settings.update { it.copy(callPauseBy = app.phoneapps.calls.data.CallPauses.set(it.callPauseBy, pinKeys, sec)) } } },
         always = dk.isNotEmpty() && dk in s.ringAlways,
         onToggleAlways = {
             if (dk.isNotEmpty()) {
